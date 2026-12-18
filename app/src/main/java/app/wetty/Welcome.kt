@@ -21,7 +21,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
 @Composable
-internal fun Welcome(onContinue: () -> Unit) {
+internal fun Welcome(playing: Boolean, onContinue: () -> Unit) {
     BoxWithConstraints(Modifier.widthIn(max = 520.dp).fillMaxSize()) {
         val artworkHeight = minOf(maxWidth * .96f, maxHeight * .535f)
         val heroHeight = maxOf(artworkHeight, maxHeight * .535f)
@@ -38,7 +38,10 @@ internal fun Welcome(onContinue: () -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Box(Modifier.fillMaxWidth().heightIn(min = heroHeight)) {
-                    SunriseArtwork(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(artworkHeight))
+                    WelcomeArtwork(
+                        playing,
+                        Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(artworkHeight)
+                    )
                     Box(Modifier.align(Alignment.TopCenter).padding(bottom = 8.dp)) {
                         Label("Wetty", 37)
                     }
@@ -75,9 +78,9 @@ internal fun Welcome(onContinue: () -> Unit) {
 
 
 @Composable
-internal fun SunriseArtwork(modifier: Modifier) {
+internal fun SunriseArtwork(modifier: Modifier, artwork: Int = R.drawable.sunrise) {
     Image(
-        painterResource(R.drawable.sunrise), null,
+        painterResource(artwork), null,
         modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
             .drawWithCache {
                 val fade = Brush.verticalGradient(

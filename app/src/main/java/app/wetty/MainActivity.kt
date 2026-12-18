@@ -113,7 +113,7 @@ private fun Setup(store: ProfileStore) {
     }) { page ->
         fun acceptsPrimaryAction() = step == page && onboarding.currentState == page
         if (page == Step.Welcome) {
-            Welcome { if (acceptsPrimaryAction()) step = Step.Name }
+            Welcome(playing = step == Step.Welcome) { if (acceptsPrimaryAction()) step = Step.Name }
             return@AnimatedContent
         }
         if (page == Step.Name) {
