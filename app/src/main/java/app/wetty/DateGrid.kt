@@ -1,14 +1,24 @@
 package app.wetty
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.TextButton
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
@@ -16,53 +26,131 @@ import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val locale = Locale.forLanguageTag("ru")
-private val monthFormat = DateTimeFormatter.ofPattern("LLLL yyyy", locale)
-private val dayFormat = DateTimeFormatter.ofPattern("d MMMM yyyy", locale)
+private val monthFormat = DateTimeFormatter.ofPattern("LLLL yyyy", Locale.forLanguageTag("ru"))
+private val weekdays = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
+private val dayShape = RoundedCornerShape(14.dp)
+private val dayFill = Brush.verticalGradient(listOf(Color(0xFFFF98BD), Color(0xFFD52E75), Color(0xFFBA215F)))
+private val dayRim = Brush.linearGradient(listOf(Color.White, Color(0xFFFFB8D7), Color(0xFFF990B6)))
+private val cardFill = Brush.verticalGradient(
+    0f to Color(0xFFFFF8FA), .29f to Color(0xFFFFECF3),
+    .76f to Color(0xFFFBE0ED), 1f to Color(0xFFFFF3F8)
+)
+private val cardRim = Brush.linearGradient(
+    0f to Color.White, .24f to Color(0xFFFBE6FF), .55f to Color(0xFFF7BDD8), 1f to Color.White
+)
 
 @Composable
-fun DateGrid(today: LocalDate, chosen: LocalDate?, select: (LocalDate) -> Unit) {
-    var month by remember { mutableStateOf(YearMonth.from(chosen ?: today)) }
+internal fun DateGrid(
+    today: LocalDate,
+    chosen: LocalDate?,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    select: (LocalDate) -> Unit
+) {
+    val latestMonth = YearMonth.from(today)
+    var viewedMonth by remember { mutableStateOf(YearMonth.from(chosen ?: today)) }
+    val month = minOf(viewedMonth, latestMonth)
     val first = month.atDay(1)
     val offset = first.dayOfWeek.value - 1
-    Column(Modifier.fillMaxWidth().padding(12.dp).glass().padding(horizontal = 6.dp, vertical = 12.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton({ month = month.minusMonths(1) }, Modifier.semantics { contentDescription = "Предыдущий месяц" }) { Label("‹", 24) }
-            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                Label(month.format(monthFormat).replaceFirstChar { it.uppercase() }, 19, true)
+    val cardShape = RoundedCornerShape(30.dp)
+    Column(
+        modifier.shadow(8.dp, cardShape, spotColor = Berry.copy(alpha = .33f))
+            .background(cardFill, cardShape).border(2.dp, cardRim, cardShape)
+            .padding(3.dp).border(.75.dp, Color.White.copy(alpha = .8f), RoundedCornerShape(27.dp))
+            .padding(horizontal = 3.dp, vertical = 10.dp)
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            MonthArrow("Предыдущий месяц", previous = true, enabled = enabled) { viewedMonth = month.minusMonths(1) }
+            Box(Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }, contentAlignment = Alignment.Center) {
+                Label(month.format(monthFormat).replaceFirstChar { it.uppercase() }, 21, true)
             }
-            TextButton({ month = month.plusMonths(1) }, Modifier.semantics { contentDescription = "Следующий месяц" },
-                enabled = month < YearMonth.from(today)) { Label("›", 24, color = if (month < YearMonth.from(today)) Plum else Plum.copy(.28f)) }
-        }
-        Row {
-            listOf("Пн","Вт","Ср","Чт","Пт","Сб","Вс").forEach {
-                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { Label(it, 14) }
+            MonthArrow("Следующий месяц", previous = false, enabled = enabled && month < latestMonth) {
+                viewedMonth = month.plusMonths(1)
             }
         }
-        repeat((offset + month.lengthOfMonth() + 6) / 7) { week ->
-            Row {
-                repeat(7) { column ->
-                    val date = first.plusDays((week * 7 + column - offset).toLong())
-                    val active = date == chosen
-                    val enabled = date <= today
-                    Box(Modifier.weight(1f).heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
-                        if (YearMonth.from(date) == month) {
-                            Box(Modifier.size(46.dp).clip(CircleShape)
-                                .background(if (active) Berry else Color.Transparent)
-                                .clickable(enabled, role = Role.Button) { select(date) }
-                                .semantics { contentDescription = date.format(dayFormat); selected = active },
-                                contentAlignment = Alignment.Center) {
-                                Label(date.dayOfMonth.toString(), 17, true, when {
-                                    active -> Color.White
-                                    !enabled -> Plum.copy(.32f)
-                                    else -> Plum
-                                })
-                            }
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp)) {
+            weekdays.forEach {
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    Label(it, 14, true, Plum.copy(alpha = .76f))
+                }
+            }
+        }
+        Column(Modifier.selectableGroup()) {
+            repeat((offset + month.lengthOfMonth() + 6) / 7) { week ->
+                Row(Modifier.fillMaxWidth()) {
+                    repeat(7) { column ->
+                        val day = week * 7 + column - offset + 1
+                        val cell = Modifier.weight(1f).heightIn(min = 48.dp)
+                        if (day in 1..month.lengthOfMonth()) {
+                            val date = month.atDay(day)
+                            CalendarDay(date, today, date == chosen, enabled && date <= today, cell) { select(date) }
+                        } else {
+                            Spacer(cell)
                         }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun MonthArrow(label: String, previous: Boolean, enabled: Boolean, move: () -> Unit) {
+    IconButton(
+        onClick = move,
+        enabled = enabled,
+        modifier = Modifier.semantics { contentDescription = label }
+    ) {
+        Box(
+            Modifier.size(34.dp).background(Color(0xFFFAD1E3), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                painterResource(R.drawable.ic_welcome_arrow), null,
+                Modifier.size(18.dp).graphicsLayer { scaleX = if (previous) -1f else 1f },
+                tint = Plum.copy(alpha = if (enabled) 1f else .38f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun CalendarDay(
+    date: LocalDate,
+    today: LocalDate,
+    active: Boolean,
+    enabled: Boolean,
+    modifier: Modifier,
+    select: () -> Unit
+) {
+    val highlight by animateFloatAsState(if (active) 1f else 0f, tween(150), label = "calendar selection")
+    Box(
+        modifier.clip(dayShape).selectable(active, enabled = enabled, role = Role.Button, onClick = select)
+            .semantics {
+                contentDescription = if (date == today) "Сегодня, ${date.format(fullDate)}" else date.format(fullDate)
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        if (date == today && !active) {
+            Box(Modifier.matchParentSize().padding(3.dp).border(1.dp, Berry, dayShape))
+        }
+        Box(
+            Modifier.matchParentSize().padding(3.dp).graphicsLayer {
+                alpha = highlight
+                scaleX = .88f + .12f * highlight
+                scaleY = scaleX
+            }.background(dayFill, dayShape).border(1.dp, dayRim, dayShape)
+        )
+        Label(
+            date.dayOfMonth.toString(), 17, true,
+            when {
+                active -> Color.White
+                date > today -> Plum.copy(alpha = .32f)
+                else -> Plum
+            }
+        )
     }
 }

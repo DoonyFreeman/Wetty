@@ -45,7 +45,7 @@ class MainActivity : ComponentActivity() {
 
 private enum class Step { Loading, Welcome, Name, Date, Today }
 private val onboardingButton = Modifier.fillMaxWidth().padding(horizontal = 26.dp)
-private val fullDate = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.forLanguageTag("ru"))
+internal val fullDate = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.forLanguageTag("ru"))
 
 @Composable
 private fun Setup(store: ProfileStore) {
@@ -125,29 +125,32 @@ private fun Setup(store: ProfileStore) {
             )
             return@AnimatedContent
         }
+        if (page == Step.Date) {
+            DateStep(
+                today = today,
+                start = start,
+                saving = saving,
+                error = error,
+                onSelect = { if (acceptsPrimaryAction() && !saving) start = it },
+                onBack = { if (acceptsPrimaryAction()) back() },
+                onContinue = {
+                    if (acceptsPrimaryAction()) {
+                        val currentDate = LocalDate.now()
+                        val profile = profileFrom(name, start, currentDate)
+                        if (profile != null) persist(profile) else today = currentDate
+                    }
+                }
+            )
+            return@AnimatedContent
+        }
         Column(Modifier.widthIn(max = 520.dp).fillMaxSize().verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center) {
             Spacer(Modifier.height(12.dp))
             if (error) Label("Не удалось получить доступ к данным. Попробуй ещё раз.", 16, true)
             when (page) {
-                Step.Welcome, Step.Name -> Unit
+                Step.Welcome, Step.Name, Step.Date -> Unit
                 Step.Loading -> if (error) RoseButton("Повторить", onboardingButton) { if (acceptsPrimaryAction()) retry++ } else CircularProgressIndicator()
-                Step.Date -> {
-                    Label("Когда начались\nпоследние месячные?", 28)
-                    Spacer(Modifier.height(12.dp))
-                    Label("Если не помнишь, можно пропустить.", 16)
-                    DateGrid(today, start) { start = it }
-                    Label(start?.format(fullDate) ?: "Дата не выбрана", 18, true)
-                    Spacer(Modifier.height(18.dp))
-                    RoseButton(if (start == null) "Продолжить без даты" else "Сохранить", onboardingButton, enabled = !saving) {
-                        if (!acceptsPrimaryAction()) return@RoseButton
-                        val profile = profileFrom(name, start, LocalDate.now())
-                        if (profile != null) persist(profile) else today = LocalDate.now()
-                    }
-                    if (start != null) TextButton({ start = null }) { Label("Убрать дату") }
-                    TextButton({ back() }) { Label("Назад") }
-                }
                 Step.Today -> {
                     Label("Wetty", 30)
                     Sunrise(.8f)
