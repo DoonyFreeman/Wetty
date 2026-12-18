@@ -17,7 +17,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -117,27 +116,23 @@ private fun Setup(store: ProfileStore) {
             Welcome { if (acceptsPrimaryAction()) step = Step.Name }
             return@AnimatedContent
         }
+        if (page == Step.Name) {
+            NameStep(
+                name = name,
+                onNameChange = { if (it.length <= 48) name = it },
+                onBack = { if (acceptsPrimaryAction()) back() },
+                onContinue = { if (acceptsPrimaryAction()) step = Step.Date }
+            )
+            return@AnimatedContent
+        }
         Column(Modifier.widthIn(max = 520.dp).fillMaxSize().verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center) {
             Spacer(Modifier.height(12.dp))
             if (error) Label("Не удалось получить доступ к данным. Попробуй ещё раз.", 16, true)
             when (page) {
-                Step.Welcome -> Unit
+                Step.Welcome, Step.Name -> Unit
                 Step.Loading -> if (error) RoseButton("Повторить", onboardingButton) { if (acceptsPrimaryAction()) retry++ } else CircularProgressIndicator()
-                Step.Name -> {
-                    Label("Wetty", 30)
-                    Sunrise(.68f)
-                    Label("Как тебя называть?", 29)
-                    Spacer(Modifier.height(10.dp))
-                    Label("Подойдёт имя или прозвище", 16)
-                    OutlinedTextField(name, { if (it.length <= 48) name = it },
-                        modifier = Modifier.fillMaxWidth().padding(26.dp),
-                        singleLine = true, shape = Capsule, textStyle = TextStyle(fontFamily = Nunito, fontSize = 19.sp),
-                        placeholder = { Label("Твоё имя") })
-                    RoseButton(if (name.isBlank()) "Продолжить без имени" else "Дальше  →", onboardingButton) { if (acceptsPrimaryAction()) step = Step.Date }
-                    TextButton({ back() }) { Label("Назад") }
-                }
                 Step.Date -> {
                     Label("Когда начались\nпоследние месячные?", 28)
                     Spacer(Modifier.height(12.dp))

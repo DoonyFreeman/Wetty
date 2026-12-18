@@ -38,22 +38,7 @@ internal fun Welcome(onContinue: () -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Box(Modifier.fillMaxWidth().heightIn(min = heroHeight)) {
-                    Image(
-                        painterResource(R.drawable.sunrise), null,
-                        Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(artworkHeight)
-                            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                            .drawWithCache {
-                                val fade = Brush.verticalGradient(
-                                    0f to Color.Transparent, .14f to Color.Black,
-                                    .83f to Color.Black, 1f to Color.Transparent
-                                )
-                                onDrawWithContent {
-                                    drawContent()
-                                    drawRect(fade, blendMode = BlendMode.DstIn)
-                                }
-                            },
-                        contentScale = ContentScale.Crop
-                    )
+                    SunriseArtwork(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(artworkHeight))
                     Box(Modifier.align(Alignment.TopCenter).padding(bottom = 8.dp)) {
                         Label("Wetty", 37)
                     }
@@ -86,4 +71,23 @@ internal fun Welcome(onContinue: () -> Unit) {
             }
         }
     }
+}
+
+
+@Composable
+internal fun SunriseArtwork(modifier: Modifier) {
+    Image(
+        painterResource(R.drawable.sunrise), null,
+        modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithCache {
+                val fade = Brush.verticalGradient(
+                    0f to Color.Transparent, .14f to Color.Black, .83f to Color.Black, 1f to Color.Transparent
+                )
+                onDrawWithContent {
+                    drawContent()
+                    drawRect(fade, blendMode = BlendMode.DstIn)
+                }
+            },
+        contentScale = ContentScale.Crop
+    )
 }
