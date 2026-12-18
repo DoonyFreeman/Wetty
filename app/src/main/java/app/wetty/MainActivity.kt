@@ -113,25 +113,18 @@ private fun Setup(store: ProfileStore) {
             .togetherWith(fadeOut(tween(110, delayMillis = 72)))
     }) { page ->
         fun acceptsPrimaryAction() = step == page && onboarding.currentState == page
+        if (page == Step.Welcome) {
+            Welcome { if (acceptsPrimaryAction()) step = Step.Name }
+            return@AnimatedContent
+        }
         Column(Modifier.widthIn(max = 520.dp).fillMaxSize().verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center) {
             Spacer(Modifier.height(12.dp))
             if (error) Label("Не удалось получить доступ к данным. Попробуй ещё раз.", 16, true)
             when (page) {
+                Step.Welcome -> Unit
                 Step.Loading -> if (error) RoseButton("Повторить", onboardingButton) { if (acceptsPrimaryAction()) retry++ } else CircularProgressIndicator()
-                Step.Welcome -> {
-                    Label("Wetty", 36)
-                    Sunrise()
-                    Label("Привет, я Ветти!", 36)
-                    Box(Modifier.padding(horizontal = 32.dp, vertical = 18.dp)) {
-                        Label("Помогу следить за циклом и замечать, как меняется самочувствие.", 20, true)
-                    }
-                    Spacer(Modifier.height(14.dp))
-                    RoseButton("Давай познакомимся  →", onboardingButton) { if (acceptsPrimaryAction()) step = Step.Name }
-                    Spacer(Modifier.height(18.dp))
-                    Label("Данные хранятся на телефоне", 15)
-                }
                 Step.Name -> {
                     Label("Wetty", 30)
                     Sunrise(.68f)

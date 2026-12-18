@@ -13,6 +13,9 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
@@ -60,6 +63,7 @@ fun RoseButton(
     label: String,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    trailingIcon: (@Composable () -> Unit)? = null,
     onClick: () -> Unit
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -114,9 +118,18 @@ fun RoseButton(
             .widthIn(min = 48.dp).heightIn(min = 60.dp),
         contentAlignment = Alignment.Center
     ) {
-        Box(Modifier.graphicsLayer { translationY = SurfaceTravel.toPx() * pressure.value }
-            .padding(horizontal = 16.dp, vertical = 10.dp)) {
-            Label(label, 21, true, if (enabled) Color.White else Plum)
+        Row(
+            Modifier.graphicsLayer { translationY = SurfaceTravel.toPx() * pressure.value }
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(Modifier.weight(1f, fill = false)) {
+                Label(label, 21, true, if (enabled) Color.White else Plum)
+            }
+            if (trailingIcon != null) {
+                Spacer(Modifier.width(9.dp))
+                trailingIcon()
+            }
         }
     }
 }
