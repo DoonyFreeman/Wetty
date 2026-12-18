@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">Wetty</string>
+    <style name="Wetty" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#FEEBEC</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+</resources>
