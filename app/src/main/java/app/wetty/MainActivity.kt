@@ -7,6 +7,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -105,17 +106,19 @@ private fun Setup(store: ProfileStore) {
             dismissButton = { TextButton({ confirm = false }) { Label("Отмена") } })
     }
 
-    AnimatedContent(step, transitionSpec = {
-        (fadeIn(tween(220)) + slideInVertically(tween(240)) { it / 28 })
-            .togetherWith(fadeOut(tween(120)))
-    }, label = "onboarding") { page ->
+    val onboarding = updateTransition(step, label = "onboarding")
+    onboarding.AnimatedContent(transitionSpec = {
+        (fadeIn(tween(130, delayMillis = 130)) + slideInVertically(tween(160, delayMillis = 130)) { it / 28 })
+            .togetherWith(fadeOut(tween(110, delayMillis = 72)))
+    }) { page ->
+        fun acceptsPrimaryAction() = step == page && onboarding.currentState == page
         Column(Modifier.widthIn(max = 520.dp).fillMaxSize().verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center) {
             Spacer(Modifier.height(12.dp))
             if (error) Label("Не удалось получить доступ к данным. Попробуй ещё раз.", 16, true)
             when (page) {
-                Step.Loading -> if (error) RoseButton("Повторить") { retry++ } else CircularProgressIndicator()
+                Step.Loading -> if (error) RoseButton("Повторить") { if (acceptsPrimaryAction()) retry++ } else CircularProgressIndicator()
                 Step.Welcome -> {
                     Label("Wetty", 36)
                     Sunrise()
@@ -124,7 +127,7 @@ private fun Setup(store: ProfileStore) {
                         Label("Помогу следить за циклом и замечать, как меняется самочувствие.", 20, true)
                     }
                     Spacer(Modifier.height(14.dp))
-                    RoseButton("Давай познакомимся  →") { step = Step.Name }
+                    RoseButton("Давай познакомимся  →") { if (acceptsPrimaryAction()) step = Step.Name }
                     Spacer(Modifier.height(18.dp))
                     Label("Данные хранятся на телефоне", 15)
                 }
@@ -138,7 +141,7 @@ private fun Setup(store: ProfileStore) {
                         modifier = Modifier.fillMaxWidth().padding(26.dp),
                         singleLine = true, shape = Capsule, textStyle = TextStyle(fontFamily = Nunito, fontSize = 19.sp),
                         placeholder = { Label("Твоё имя") })
-                    RoseButton(if (name.isBlank()) "Продолжить без имени" else "Дальше  →") { step = Step.Date }
+                    RoseButton(if (name.isBlank()) "Продолжить без имени" else "Дальше  →") { if (acceptsPrimaryAction()) step = Step.Date }
                     TextButton({ back() }) { Label("Назад") }
                 }
                 Step.Date -> {
@@ -149,6 +152,7 @@ private fun Setup(store: ProfileStore) {
                     Label(start?.format(fullDate) ?: "Дата не выбрана", 18, true)
                     Spacer(Modifier.height(18.dp))
                     RoseButton(if (start == null) "Продолжить без даты" else "Сохранить", !saving) {
+                        if (!acceptsPrimaryAction()) return@RoseButton
                         val profile = profileFrom(name, start, LocalDate.now())
                         if (profile != null) persist(profile) else today = LocalDate.now()
                     }
@@ -172,7 +176,11 @@ private fun Setup(store: ProfileStore) {
                             Label("Начало — " + saved?.lastStart?.format(fullDate), 16)
                         }
                     }
-                    RoseButton("Изменить данные", !saving) { error = false; step = Step.Name }
+                    RoseButton("Изменить данные", !saving) {
+                        if (!acceptsPrimaryAction()) return@RoseButton
+                        error = false
+                        step = Step.Name
+                    }
                     TextButton({ confirm = true }, enabled = !saving) { Label("Удалить профиль", 15) }
                 }
             }
