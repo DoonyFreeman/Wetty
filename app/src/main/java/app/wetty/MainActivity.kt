@@ -35,7 +35,7 @@ class MainActivity : ComponentActivity() {
         val store = shared ?: ProfileStore(applicationContext).also { shared = it }
         setContent {
             MaterialTheme(colorScheme = lightColorScheme(primary = Berry, onSurface = Plum, surface = Rose)) {
-                Box(Modifier.fillMaxSize().background(Rose).safeDrawingPadding().imePadding(),
+                Box(Modifier.fillMaxSize().roseBackdrop().safeDrawingPadding().imePadding(),
                     contentAlignment = Alignment.Center) {
                     Setup(store)
                 }
@@ -45,6 +45,7 @@ class MainActivity : ComponentActivity() {
 }
 
 private enum class Step { Loading, Welcome, Name, Date, Today }
+private val onboardingButton = Modifier.fillMaxWidth().padding(horizontal = 26.dp)
 private val fullDate = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.forLanguageTag("ru"))
 
 @Composable
@@ -118,7 +119,7 @@ private fun Setup(store: ProfileStore) {
             Spacer(Modifier.height(12.dp))
             if (error) Label("Не удалось получить доступ к данным. Попробуй ещё раз.", 16, true)
             when (page) {
-                Step.Loading -> if (error) RoseButton("Повторить") { if (acceptsPrimaryAction()) retry++ } else CircularProgressIndicator()
+                Step.Loading -> if (error) RoseButton("Повторить", onboardingButton) { if (acceptsPrimaryAction()) retry++ } else CircularProgressIndicator()
                 Step.Welcome -> {
                     Label("Wetty", 36)
                     Sunrise()
@@ -127,7 +128,7 @@ private fun Setup(store: ProfileStore) {
                         Label("Помогу следить за циклом и замечать, как меняется самочувствие.", 20, true)
                     }
                     Spacer(Modifier.height(14.dp))
-                    RoseButton("Давай познакомимся  →") { if (acceptsPrimaryAction()) step = Step.Name }
+                    RoseButton("Давай познакомимся  →", onboardingButton) { if (acceptsPrimaryAction()) step = Step.Name }
                     Spacer(Modifier.height(18.dp))
                     Label("Данные хранятся на телефоне", 15)
                 }
@@ -141,7 +142,7 @@ private fun Setup(store: ProfileStore) {
                         modifier = Modifier.fillMaxWidth().padding(26.dp),
                         singleLine = true, shape = Capsule, textStyle = TextStyle(fontFamily = Nunito, fontSize = 19.sp),
                         placeholder = { Label("Твоё имя") })
-                    RoseButton(if (name.isBlank()) "Продолжить без имени" else "Дальше  →") { if (acceptsPrimaryAction()) step = Step.Date }
+                    RoseButton(if (name.isBlank()) "Продолжить без имени" else "Дальше  →", onboardingButton) { if (acceptsPrimaryAction()) step = Step.Date }
                     TextButton({ back() }) { Label("Назад") }
                 }
                 Step.Date -> {
@@ -151,7 +152,7 @@ private fun Setup(store: ProfileStore) {
                     DateGrid(today, start) { start = it }
                     Label(start?.format(fullDate) ?: "Дата не выбрана", 18, true)
                     Spacer(Modifier.height(18.dp))
-                    RoseButton(if (start == null) "Продолжить без даты" else "Сохранить", !saving) {
+                    RoseButton(if (start == null) "Продолжить без даты" else "Сохранить", onboardingButton, enabled = !saving) {
                         if (!acceptsPrimaryAction()) return@RoseButton
                         val profile = profileFrom(name, start, LocalDate.now())
                         if (profile != null) persist(profile) else today = LocalDate.now()
@@ -176,7 +177,7 @@ private fun Setup(store: ProfileStore) {
                             Label("Начало — " + saved?.lastStart?.format(fullDate), 16)
                         }
                     }
-                    RoseButton("Изменить данные", !saving) {
+                    RoseButton("Изменить данные", onboardingButton, enabled = !saving) {
                         if (!acceptsPrimaryAction()) return@RoseButton
                         error = false
                         step = Step.Name
