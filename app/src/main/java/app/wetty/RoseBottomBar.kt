@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -65,7 +66,8 @@ internal fun RoseBottomBar(
             .padding(3.dp).border(.75.dp, Color.White.copy(alpha = .86f), Capsule)
             .padding(3.dp)
     ) {
-        val addSlot = if (maxWidth < 335.dp) 54.dp else 62.dp
+        val compact = maxWidth < 335.dp
+        val addSlot = if (compact) 52.dp else 62.dp
         val tabWidth = (maxWidth - addSlot) / MainTab.entries.size
         val offset by animateDpAsState(
             tabWidth * selected.ordinal + (if (selected.ordinal >= 2) addSlot else 0.dp),
@@ -124,7 +126,9 @@ internal fun RoseBottomBar(
                     Text(
                         tab.label,
                         fontFamily = Nunito, fontWeight = FontWeight.Bold,
-                        fontSize = 11.sp, lineHeight = 12.sp,
+                        fontSize = if (compact) 9.sp else 11.sp,
+                        lineHeight = 13.sp, letterSpacing = 0.sp,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
                         color = tint, textAlign = TextAlign.Center
                     )
                 }
