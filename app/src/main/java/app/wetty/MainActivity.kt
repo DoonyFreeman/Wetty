@@ -100,7 +100,7 @@ private fun Setup(store: ProfileStore) {
     if (confirm) {
         AlertDialog(onDismissRequest = { confirm = false },
             title = { Label("Удалить профиль?", 22, true) },
-            text = { Label("Имя и дата начала месячных будут удалены с этого устройства.") },
+            text = { Label("Имя, даты и записи дневника будут удалены с этого устройства.") },
             confirmButton = { TextButton({ confirm = false; persist(null) }) { Label("Удалить", bold = true) } },
             dismissButton = { TextButton({ confirm = false }) { Label("Отмена") } })
     }
@@ -145,7 +145,7 @@ private fun Setup(store: ProfileStore) {
         if (page == Step.Today) {
             saved?.let { profile ->
                 MainScreen(
-                    profile, today, saving, error,
+                    store, profile, today, saving, error,
                     onMark = { date ->
                         if (acceptsPrimaryAction()) {
                             today = LocalDate.now()

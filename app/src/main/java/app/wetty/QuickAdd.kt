@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -31,22 +32,22 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
 
-private enum class DiaryTile(val title: String, val icon: Int, val tint: Color) {
-    Symptoms("Симптомы", R.drawable.quick_symptoms, Color(0xFFA8EBDD)),
-    Mood("Настроение", R.drawable.quick_mood, Color(0xFFFFDEA5)),
-    Intimacy("Близость", R.drawable.quick_intimacy, Color(0xFFFFB8D5)),
-    Medication("Лекарства", R.drawable.quick_medication, Color(0xFFC9CBF8)),
-    Metrics("Показатели", R.drawable.quick_metrics, Color(0xFFE0C0F5)),
-    Note("Заметка", R.drawable.quick_note, Color(0xFFFFCBBB))
-}
-
+private val tileColors = mapOf(
+    DiaryCategory.Symptoms to Color(0xFFA8EBDD),
+    DiaryCategory.Mood to Color(0xFFFFDEA5),
+    DiaryCategory.Intimacy to Color(0xFFFFB8D5),
+    DiaryCategory.Medication to Color(0xFFC9CBF8),
+    DiaryCategory.Metrics to Color(0xFFE0C0F5),
+    DiaryCategory.Note to Color(0xFFFFCBBB)
+)
 @Composable
 internal fun BoxScope.QuickAddOverlay(
     adding: Boolean,
     selected: LocalDate,
     enabled: Boolean,
     onClose: () -> Unit,
-    onMark: () -> Unit
+    onMark: () -> Unit,
+    onCategory: (DiaryCategory) -> Unit
 ) {
     AnimatedVisibility(visible = adding, enter = fadeIn(tween(160)), exit = fadeOut(tween(130))) {
         Box(
@@ -103,14 +104,14 @@ internal fun BoxScope.QuickAddOverlay(
                         }
                     }
                     Spacer(Modifier.height(9.dp))
-                    DiaryTile.entries.chunked(3).forEachIndexed { index, row ->
+                    tileColors.keys.chunked(3).forEachIndexed { index, row ->
                         if (index > 0) Spacer(Modifier.height(7.dp))
                         Row(
                             Modifier.fillMaxWidth().height(IntrinsicSize.Min),
                             horizontalArrangement = Arrangement.spacedBy(7.dp)
                         ) {
                             row.forEach { tile ->
-                                DiaryTilePreview(tile, Modifier.weight(1f).fillMaxHeight())
+                                DiaryTileButton(tile, enabled && adding, Modifier.weight(1f).fillMaxHeight()) { onCategory(tile) }
                             }
                         }
                     }
@@ -126,22 +127,18 @@ internal fun BoxScope.QuickAddOverlay(
 }
 
 @Composable
-private fun DiaryTilePreview(tile: DiaryTile, modifier: Modifier) {
+private fun DiaryTileButton(tile: DiaryCategory, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(22.dp)
     Column(
         modifier
-            .semantics(mergeDescendants = true) {
-                role = Role.Button
-                disabled()
-                stateDescription = "Запись появится в дневнике"
-            }
             .heightIn(min = 61.dp)
             .shadow(3.dp, shape, ambientColor = Berry, spotColor = Berry.copy(alpha = .28f))
-            .background(Brush.verticalGradient(listOf(Color.White, tile.tint, Color(0xFFFFE6F1))), shape)
+            .background(Brush.verticalGradient(listOf(Color.White, tileColors.getValue(tile), Color(0xFFFFE6F1))), shape)
             .border(
                 1.5.dp, Brush.linearGradient(listOf(Color.White, Color.White.copy(alpha = .52f), Color.White)),
                 shape
             )
+            .clip(shape).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 4.dp, vertical = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
