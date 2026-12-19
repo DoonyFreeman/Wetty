@@ -1,0 +1,287 @@
+package app.wetty
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+private val locale = Locale.forLanguageTag("ru")
+private val todayMonth = DateTimeFormatter.ofPattern("LLLL yyyy", locale)
+private val todayWeekday = DateTimeFormatter.ofPattern("EE", locale)
+
+@Composable
+internal fun Today(
+    profile: Profile,
+    today: LocalDate,
+    saving: Boolean,
+    error: Boolean,
+    onMark: (LocalDate) -> Unit,
+    onEdit: () -> Unit,
+    onEditDate: () -> Unit,
+    onDelete: () -> Unit
+) {
+    var selectedEpoch by rememberSaveable { mutableStateOf<Long?>(null) }
+    val selected = selectedEpoch?.let(LocalDate::ofEpochDay)?.coerceAtMost(today) ?: today
+    var showCalendar by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
+    var confirmDate by remember { mutableStateOf<LocalDate?>(null) }
+    val lastStart = profile.lastStart
+
+    fun select(date: LocalDate) {
+        selectedEpoch = if (date == today) null else date.toEpochDay()
+    }
+
+    Column(
+        Modifier.widthIn(max = 520.dp).fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(top = 8.dp, start = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(Modifier.weight(1f).semantics { heading() }) {
+                Label(profile.name?.let { "Привет, $it!" } ?: "Привет!", 30)
+            }
+            IconButton(onClick = { showSettings = true }, enabled = !saving) {
+                Icon(painterResource(R.drawable.ic_settings), "Настройки", tint = Plum,
+                    modifier = Modifier.size(26.dp))
+            }
+        }
+
+        TextButton(
+            onClick = { showCalendar = true },
+            enabled = !saving,
+            modifier = Modifier.padding(vertical = 5.dp).semantics { contentDescription = "Открыть календарь" },
+            contentPadding = PaddingValues(0.dp)
+        ) {
+            Box(Modifier.background(Color(0xFFFAD1E3), Capsule).padding(horizontal = 18.dp, vertical = 7.dp)) {
+                Label(selected.format(todayMonth).replaceFirstChar { it.uppercase() } + "  ⌄", 17, true)
+            }
+        }
+        TodayWeek(today, selected, lastStart, enabled = !saving, onSelect = ::select)
+        if (selected != today) {
+            TextButton(onClick = { select(today) }, enabled = !saving) { Label("Сегодня", 15, true, Berry) }
+        }
+
+        Spacer(Modifier.height(16.dp))
+        CycleCircle(profile.dayOn(selected), recorded = lastStart != null)
+        Spacer(Modifier.height(12.dp))
+        Label(selected.format(fullDate), 17, true)
+        Spacer(Modifier.height(18.dp))
+        RoseButton(
+            if (lastStart == selected) "Изменить дату начала" else "Отметить месячные",
+            Modifier.fillMaxWidth(.94f),
+            enabled = !saving
+        ) {
+            if (lastStart == selected) onEditDate() else confirmDate = selected
+        }
+        if (error) {
+            Box(Modifier.padding(top = 12.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
+                Label("Не удалось сохранить данные. Попробуй ещё раз.", 15, true)
+            }
+        }
+        if (lastStart != null) {
+            Column(
+                Modifier.fillMaxWidth(.94f).padding(top = 24.dp).glass().padding(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Label("Последнее начало месячных", 15)
+                Spacer(Modifier.height(3.dp))
+                Label(lastStart.format(fullDate), 19, true, Berry)
+            }
+        }
+    }
+
+    if (showCalendar) {
+        Dialog(onDismissRequest = { showCalendar = false }) {
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).glass().padding(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Label("Выбрать день", 21, true)
+                DateGrid(today, selected, enabled = !saving, modifier = Modifier.fillMaxWidth()) {
+                    select(it)
+                    showCalendar = false
+                }
+                TextButton(onClick = { showCalendar = false }) { Label("Закрыть", 15) }
+            }
+        }
+    }
+    if (showSettings) {
+        AlertDialog(
+            onDismissRequest = { showSettings = false },
+            title = { Label("Настройки", 22, true) },
+            text = {
+                Column {
+                    TextButton(onClick = { showSettings = false; onEdit() }) { Label("Изменить данные") }
+                    TextButton(onClick = { showSettings = false; onDelete() }) { Label("Удалить профиль") }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showSettings = false }) { Label("Закрыть", 15) } }
+        )
+    }
+    confirmDate?.let { date ->
+        AlertDialog(
+            onDismissRequest = { confirmDate = null },
+            title = { Label("Отметить начало месячных?", 22, true) },
+            text = {
+                Column {
+                    Label(date.format(fullDate), 18, true)
+                    if (lastStart != null) {
+                        Spacer(Modifier.height(8.dp))
+                        Label("В профиле будет сохранена новая дата вместо " + lastStart.format(fullDate) + ".", 15)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { confirmDate = null; onMark(date) }) { Label("Сохранить", 16, true) }
+            },
+            dismissButton = { TextButton(onClick = { confirmDate = null }) { Label("Отмена", 16) } }
+        )
+    }
+}
+
+@Composable
+private fun TodayWeek(
+    today: LocalDate,
+    selected: LocalDate,
+    lastStart: LocalDate?,
+    enabled: Boolean,
+    onSelect: (LocalDate) -> Unit
+) {
+    val monday = selected.minusDays((selected.dayOfWeek.value - 1).toLong())
+    val shape = RoundedCornerShape(15.dp)
+    Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        repeat(7) { index ->
+            val date = monday.plusDays(index.toLong())
+            val active = date == selected
+            val foreground = when {
+                active -> Color.White
+                date > today -> Plum.copy(alpha = .46f)
+                else -> Plum
+            }
+            val fill = when {
+                active -> Modifier.background(
+                    Brush.verticalGradient(listOf(Color(0xFFE9538F), Berry)),
+                    shape
+                ).border(1.dp, Color(0xFFFFAAAB), shape)
+                date == today -> Modifier.border(1.dp, Berry, shape)
+                else -> Modifier
+            }
+            Column(
+                Modifier.weight(1f).clip(shape).then(fill)
+                    .selectable(active, enabled && date <= today, role = Role.Button) { onSelect(date) }
+                    .semantics {
+                        contentDescription = buildString {
+                            if (date == today) append("Сегодня, ")
+                            append(date.format(fullDate))
+                            if (date == lastStart) append(", начало месячных")
+                        }
+                    }
+                    .heightIn(min = 60.dp).padding(vertical = 5.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Label(date.format(todayWeekday).take(2).replaceFirstChar { it.uppercase() }, 13, true, foreground)
+                Label(date.dayOfMonth.toString(), 19, true, foreground)
+                Box(
+                    Modifier.size(4.dp).background(
+                        if (date == lastStart) foreground else Color.Transparent, Capsule
+                    )
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CycleCircle(day: Long?, recorded: Boolean) {
+    BoxWithConstraints(Modifier.widthIn(max = 390.dp).fillMaxWidth(.94f)) {
+        val diameter = maxWidth
+        Column(
+            Modifier.fillMaxWidth().heightIn(min = diameter),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Canvas(Modifier.matchParentSize().semantics { hideFromAccessibility() }) {
+                    val radius = size.minDimension * .464f
+                    val halo = Brush.radialGradient(
+                        listOf(Color(0xFFFFD8E6), Color(0xFFFFE9ED), Color.Transparent),
+                        center, radius * 1.15f
+                    )
+                    drawCircle(halo, radius * 1.15f)
+
+                    val count = 60
+                    val dashWidth = radius * .089f
+                    val dashHeight = radius * .075f
+                    val corner = CornerRadius(dashHeight * .24f)
+                    repeat(count) { index ->
+                        val color = if (index < count / 2) {
+                            lerp(Color(0xFFFFB6D1), Color(0xFFF7D6BA), index / 30f)
+                        } else {
+                            lerp(Color(0xFFD9C6F0), Color(0xFFFBB2D1), (index - 30) / 30f)
+                        }
+                        rotate(360f * index / count) {
+                            val topLeft = Offset(center.x - dashWidth / 2, center.y - radius - dashHeight / 2)
+                            drawRoundRect(Color.White.copy(alpha = .84f), topLeft, Size(dashWidth, dashHeight), corner)
+                            val edge = radius * .007f
+                            drawRoundRect(
+                                color, topLeft + Offset(edge, edge),
+                                Size(dashWidth - edge * 2, dashHeight - edge * 2), corner
+                            )
+                        }
+                    }
+                }
+                Column(
+                    Modifier.fillMaxWidth(.72f).heightIn(min = diameter).padding(
+                        top = diameter * .07f, bottom = diameter * .09f
+                    ),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Image(
+                        painterResource(R.drawable.wetty_today), null,
+                        Modifier.size(diameter * .60f)
+                    )
+                    if (day != null) {
+                        Label("День цикла", 18, true)
+                        Label(day.toString(), 44, true, Berry)
+                    } else {
+                        Label(if (recorded) "До отмеченного начала" else "Дата начала не указана", 18, true)
+                    }
+                }
+            }
+        }
+    }
+}

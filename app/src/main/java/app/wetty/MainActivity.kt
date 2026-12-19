@@ -14,9 +14,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -57,6 +54,7 @@ private fun Setup(store: ProfileStore) {
     var saving by remember { mutableStateOf(false) }
     var retry by remember { mutableIntStateOf(0) }
     var confirm by remember { mutableStateOf(false) }
+    var editingDateOnly by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var today by remember { mutableStateOf(LocalDate.now()) }
     val lifecycle = androidx.activity.compose.LocalActivity.current as MainActivity
@@ -69,6 +67,7 @@ private fun Setup(store: ProfileStore) {
     }
 
     fun showProfile(profile: Profile?) {
+        editingDateOnly = false
         saved = profile
         name = profile?.name.orEmpty()
         start = profile?.lastStart
@@ -95,7 +94,7 @@ private fun Setup(store: ProfileStore) {
     fun back() {
         if (saving) return
         error = false
-        if (step == Step.Date) step = Step.Name else showProfile(saved)
+        if (step == Step.Date && !editingDateOnly) step = Step.Name else showProfile(saved)
     }
     BackHandler(step == Step.Name || step == Step.Date || saving) { back() }
     if (confirm) {
@@ -143,53 +142,45 @@ private fun Setup(store: ProfileStore) {
             )
             return@AnimatedContent
         }
-        Column(Modifier.widthIn(max = 520.dp).fillMaxSize().verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center) {
-            Spacer(Modifier.height(12.dp))
-            if (error) Label("Не удалось получить доступ к данным. Попробуй ещё раз.", 16, true)
-            when (page) {
-                Step.Welcome, Step.Name, Step.Date -> Unit
-                Step.Loading -> if (error) RoseButton("Повторить", onboardingButton) { if (acceptsPrimaryAction()) retry++ } else CircularProgressIndicator()
-                Step.Today -> {
-                    Label("Wetty", 30)
-                    Sunrise(.8f)
-                    Box(Modifier.padding(horizontal = 24.dp)) {
-                        Label(saved?.name?.let { "Привет, $it!" } ?: "Привет!", 28)
-                    }
-                    Column(Modifier.fillMaxWidth().padding(22.dp).glass().padding(18.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally) {
-                        Label(today.format(fullDate), 17, true)
-                        val day = saved?.dayOn(today)
-                        if (day == null) Label("Дата начала не указана", 20, true)
-                        else {
-                            Label("День цикла", 18)
-                            Label(day.toString(), 38, true, Berry)
-                            Label("Начало — " + saved?.lastStart?.format(fullDate), 16)
+        if (page == Step.Today) {
+            saved?.let { profile ->
+                Today(
+                    profile, today, saving, error,
+                    onMark = { date ->
+                        if (acceptsPrimaryAction()) {
+                            today = LocalDate.now()
+                            profileFrom(profile.name.orEmpty(), date, today)?.let { persist(it) }
                         }
-                    }
-                    RoseButton("Изменить данные", onboardingButton, enabled = !saving) {
-                        if (!acceptsPrimaryAction()) return@RoseButton
-                        error = false
-                        step = Step.Name
-                    }
-                    TextButton({ confirm = true }, enabled = !saving) { Label("Удалить профиль", 15) }
-                }
+                    },
+                    onEdit = {
+                        if (acceptsPrimaryAction() && !saving) {
+                            error = false
+                            step = Step.Name
+                        }
+                    },
+                    onEditDate = {
+                        if (acceptsPrimaryAction() && !saving) {
+                            error = false
+                            editingDateOnly = true
+                            step = Step.Date
+                        }
+                    },
+                    onDelete = { if (acceptsPrimaryAction() && !saving) confirm = true }
+                )
             }
-            Spacer(Modifier.height(12.dp))
+            return@AnimatedContent
         }
-    }
-}
-
-@Composable
-private fun Sunrise(width: Float = 1f) {
-    Box(Modifier.fillMaxWidth(width).aspectRatio(4f / 3)) {
-        Image(painterResource(R.drawable.sunrise), null, Modifier.fillMaxSize())
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-            0f to Rose, .14f to Color.Transparent, .86f to Color.Transparent, 1f to Rose
-        )))
-        if (width < 1f) Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
-            0f to Rose, .16f to Color.Transparent, .84f to Color.Transparent, 1f to Rose
-        )))
+        Column(
+            Modifier.widthIn(max = 520.dp).fillMaxSize().verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            if (error) {
+                Label("Не удалось получить доступ к данным. Попробуй ещё раз.", 16, true)
+                RoseButton("Повторить", onboardingButton) { if (acceptsPrimaryAction()) retry++ }
+            } else {
+                CircularProgressIndicator()
+            }
+        }
     }
 }
