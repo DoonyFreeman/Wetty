@@ -1,15 +1,7 @@
 package app.wetty
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -19,8 +11,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
@@ -60,7 +52,7 @@ internal fun MainScreen(
         Box(Modifier.weight(1f).fillMaxWidth()) {
             Box(
                 Modifier.fillMaxSize().then(
-                    if (adding) Modifier.clearAndSetSemantics { hideFromAccessibility() } else Modifier
+                    if (adding) Modifier.blur(2.dp).clearAndSetSemantics { hideFromAccessibility() } else Modifier
                 )
             ) {
                 tabState.SaveableStateProvider(tab.name) {
@@ -108,7 +100,7 @@ internal fun MainScreen(
                                 Modifier.fillMaxWidth().glass().padding(20.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                Image(painterResource(R.drawable.wetty_today), null, Modifier.size(145.dp))
+                                Image(painterResource(R.drawable.wetty_reading), null, Modifier.size(145.dp))
                                 Label("Как вести дневник цикла", 22, true)
                                 Spacer(Modifier.height(8.dp))
                                 Label("Когда начнутся месячные, выбери дату и нажми +. Последнюю отметку можно посмотреть на главной или в календаре.", 17)
@@ -156,38 +148,6 @@ internal fun MainScreen(
             },
             dismissButton = { TextButton(onClick = { confirmDate = null }) { Label("Отмена", 16) } }
         )
-    }
-}
-
-@Composable
-private fun BoxScope.QuickAddOverlay(
-    adding: Boolean,
-    selected: LocalDate,
-    enabled: Boolean,
-    onClose: () -> Unit,
-    onMark: () -> Unit
-) {
-    AnimatedVisibility(visible = adding, enter = fadeIn(tween(160)), exit = fadeOut(tween(130))) {
-        Box(Modifier.fillMaxSize().background(Plum.copy(alpha = .16f))
-            .clickable(onClickLabel = "Закрыть панель добавления", onClick = onClose))
-    }
-    AnimatedVisibility(
-        visible = adding,
-        modifier = Modifier.align(Alignment.BottomCenter),
-        enter = fadeIn(tween(180)) + slideInVertically(tween(220)) { it / 6 },
-        exit = fadeOut(tween(130)) + slideOutVertically(tween(160)) { it / 6 }
-    ) {
-        Column(
-            Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(14.dp).glass()
-                .background(Color(0xFFFFEBF2).copy(alpha = .75f))
-                .verticalScroll(rememberScrollState()).padding(18.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Box(Modifier.semantics { heading() }) { Label("Добавить", 28) }
-            Label(selected.format(fullDate), 17, true)
-            Spacer(Modifier.height(16.dp))
-            RoseButton("Месячные", Modifier.fillMaxWidth(), enabled = enabled && adding, onClick = onMark)
-        }
     }
 }
 
