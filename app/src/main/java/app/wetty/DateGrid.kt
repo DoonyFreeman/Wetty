@@ -11,6 +11,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,7 +49,7 @@ internal fun DateGrid(
     select: (LocalDate) -> Unit
 ) {
     val latestMonth = YearMonth.from(today)
-    var viewedMonth by remember { mutableStateOf(YearMonth.from(chosen ?: today)) }
+    var viewedMonth by rememberSaveable { mutableStateOf(YearMonth.from(chosen ?: today)) }
     val month = minOf(viewedMonth, latestMonth)
     val first = month.atDay(1)
     val offset = first.dayOfWeek.value - 1

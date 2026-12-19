@@ -15,7 +15,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,23 +41,17 @@ private val todayWeekday = DateTimeFormatter.ofPattern("EE", locale)
 internal fun Today(
     profile: Profile,
     today: LocalDate,
+    selected: LocalDate,
     saving: Boolean,
-    error: Boolean,
+    onSelectDate: (LocalDate) -> Unit,
     onMark: (LocalDate) -> Unit,
     onEdit: () -> Unit,
     onEditDate: () -> Unit,
     onDelete: () -> Unit
 ) {
-    var selectedEpoch by rememberSaveable { mutableStateOf<Long?>(null) }
-    val selected = selectedEpoch?.let(LocalDate::ofEpochDay)?.coerceAtMost(today) ?: today
     var showCalendar by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
-    var confirmDate by remember { mutableStateOf<LocalDate?>(null) }
     val lastStart = profile.lastStart
-
-    fun select(date: LocalDate) {
-        selectedEpoch = if (date == today) null else date.toEpochDay()
-    }
 
     Column(
         Modifier.widthIn(max = 520.dp).fillMaxSize().verticalScroll(rememberScrollState())
@@ -88,9 +81,9 @@ internal fun Today(
                 Label(selected.format(todayMonth).replaceFirstChar { it.uppercase() } + "  ⌄", 17, true)
             }
         }
-        TodayWeek(today, selected, lastStart, enabled = !saving, onSelect = ::select)
+        TodayWeek(today, selected, lastStart, enabled = !saving, onSelect = onSelectDate)
         if (selected != today) {
-            TextButton(onClick = { select(today) }, enabled = !saving) { Label("Сегодня", 15, true, Berry) }
+            TextButton(onClick = { onSelectDate(today) }, enabled = !saving) { Label("Сегодня", 15, true, Berry) }
         }
 
         Spacer(Modifier.height(16.dp))
@@ -103,12 +96,7 @@ internal fun Today(
             Modifier.fillMaxWidth(.94f),
             enabled = !saving
         ) {
-            if (lastStart == selected) onEditDate() else confirmDate = selected
-        }
-        if (error) {
-            Box(Modifier.padding(top = 12.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
-                Label("Не удалось сохранить данные. Попробуй ещё раз.", 15, true)
-            }
+            if (lastStart == selected) onEditDate() else onMark(selected)
         }
         if (lastStart != null) {
             Column(
@@ -130,7 +118,7 @@ internal fun Today(
             ) {
                 Label("Выбрать день", 21, true)
                 DateGrid(today, selected, enabled = !saving, modifier = Modifier.fillMaxWidth()) {
-                    select(it)
+                    onSelectDate(it)
                     showCalendar = false
                 }
                 TextButton(onClick = { showCalendar = false }) { Label("Закрыть", 15) }
@@ -148,25 +136,6 @@ internal fun Today(
                 }
             },
             confirmButton = { TextButton(onClick = { showSettings = false }) { Label("Закрыть", 15) } }
-        )
-    }
-    confirmDate?.let { date ->
-        AlertDialog(
-            onDismissRequest = { confirmDate = null },
-            title = { Label("Отметить начало месячных?", 22, true) },
-            text = {
-                Column {
-                    Label(date.format(fullDate), 18, true)
-                    if (lastStart != null) {
-                        Spacer(Modifier.height(8.dp))
-                        Label("В профиле будет сохранена новая дата вместо " + lastStart.format(fullDate) + ".", 15)
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { confirmDate = null; onMark(date) }) { Label("Сохранить", 16, true) }
-            },
-            dismissButton = { TextButton(onClick = { confirmDate = null }) { Label("Отмена", 16) } }
         )
     }
 }

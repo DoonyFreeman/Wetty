@@ -66,6 +66,29 @@ fun RoseButton(
     trailingIcon: (@Composable () -> Unit)? = null,
     onClick: () -> Unit
 ) {
+    RoseControl(modifier.heightIn(min = 60.dp), enabled, onClick) {
+        Row(
+            Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(Modifier.weight(1f, fill = false)) {
+                Label(label, 21, true, if (enabled) Color.White else Plum)
+            }
+            if (trailingIcon != null) {
+                Spacer(Modifier.width(9.dp))
+                trailingIcon()
+            }
+        }
+    }
+}
+
+@Composable
+internal fun RoseControl(
+    modifier: Modifier,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    content: @Composable () -> Unit
+) {
     val interaction = remember { MutableInteractionSource() }
     val pressure = remember { Animatable(0f) }
     val focused = interaction.collectIsFocusedAsState()
@@ -115,21 +138,11 @@ fun RoseButton(
                 enabled = enabled, onClick = onClick)
             .roseSurface(enabled, { pressure.value }, { focused.value }, { touch.value },
                 { origin.value }, { rootSize.value })
-            .widthIn(min = 48.dp).heightIn(min = 60.dp),
+            .widthIn(min = 48.dp).heightIn(min = 48.dp),
         contentAlignment = Alignment.Center
     ) {
-        Row(
-            Modifier.graphicsLayer { translationY = SurfaceTravel.toPx() * pressure.value }
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(Modifier.weight(1f, fill = false)) {
-                Label(label, 21, true, if (enabled) Color.White else Plum)
-            }
-            if (trailingIcon != null) {
-                Spacer(Modifier.width(9.dp))
-                trailingIcon()
-            }
+        Box(Modifier.graphicsLayer { translationY = SurfaceTravel.toPx() * pressure.value }) {
+            content()
         }
     }
 }

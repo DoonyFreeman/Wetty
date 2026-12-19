@@ -144,7 +144,7 @@ private fun Setup(store: ProfileStore) {
         }
         if (page == Step.Today) {
             saved?.let { profile ->
-                Today(
+                MainScreen(
                     profile, today, saving, error,
                     onMark = { date ->
                         if (acceptsPrimaryAction()) {
