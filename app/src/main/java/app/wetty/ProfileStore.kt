@@ -2,9 +2,11 @@ package app.wetty
 
 import android.content.Context
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import org.json.JSONArray
@@ -21,25 +23,38 @@ class ProfileStore(context: Context) {
     private val start = longPreferencesKey("start")
     private val complete = stringPreferencesKey("complete")
 
-    val profile = store.data.map { prefs ->
-        if (prefs[complete] == null) null else Profile(
-            prefs[name], prefs[start]?.let(LocalDate::ofEpochDay)
-        )
+    private val periods = stringSetPreferencesKey("periods")
+
+    val profile = store.data.map { it.readProfile() }
+
+    private fun Preferences.readProfile(): Profile? {
+        if (this[complete] == null) return null
+        val history = this[periods]?.map { value ->
+            val start = LocalDate.ofEpochDay(value.substringBefore(':').toLong())
+            val end = value.substringAfter(':', "").takeIf { it.isNotEmpty() }?.let {
+                LocalDate.ofEpochDay(it.toLong())
+            }
+            Period(start, end)
+        }?.sortedBy { it.start } ?: listOfNotNull(this[start]?.let { Period(LocalDate.ofEpochDay(it)) })
+        return Profile(this[name], history)
     }
 
-    suspend fun save(profile: Profile?) {
-        store.edit { prefs ->
-            if (profile == null) {
-                prefs.clear()
-            } else {
-                prefs.remove(name)
-                prefs.remove(start)
-                prefs[complete] = "yes"
-                profile.name?.let { prefs[name] = it }
-                profile.lastStart?.let { prefs[start] = it.toEpochDay() }
+    suspend fun update(transform: (Profile?) -> Profile?): Profile? = store.edit { prefs ->
+        val profile = transform(prefs.readProfile())
+        if (profile == null) {
+            prefs.clear()
+        } else {
+            prefs.remove(name)
+            prefs.remove(start)
+            prefs[complete] = "yes"
+            profile.name?.let { prefs[name] = it }
+            prefs[periods] = profile.periods.mapTo(mutableSetOf()) { period ->
+                val first = period.start.toEpochDay().toString()
+                period.end?.let { first + ":" + it.toEpochDay() } ?: first
             }
         }
-    }
+    }.readProfile()
+
     internal suspend fun diary(date: LocalDate): DayEntry {
         val raw = store.data.first()[diaryKey(date)] ?: return DayEntry()
         return try {

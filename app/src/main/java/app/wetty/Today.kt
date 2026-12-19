@@ -46,12 +46,12 @@ internal fun Today(
     onSelectDate: (LocalDate) -> Unit,
     onMark: (LocalDate) -> Unit,
     onEdit: () -> Unit,
-    onEditDate: () -> Unit,
     onDelete: () -> Unit
 ) {
     var showCalendar by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     val lastStart = profile.lastStart
+    val starts = remember(profile.periods) { profile.periods.mapTo(mutableSetOf()) { it.start } }
 
     Column(
         Modifier.widthIn(max = 520.dp).fillMaxSize().verticalScroll(rememberScrollState())
@@ -81,7 +81,7 @@ internal fun Today(
                 Label(selected.format(todayMonth).replaceFirstChar { it.uppercase() } + "  ⌄", 17, true)
             }
         }
-        TodayWeek(today, selected, lastStart, enabled = !saving, onSelect = onSelectDate)
+        TodayWeek(today, selected, starts, enabled = !saving, onSelect = onSelectDate)
         if (selected != today) {
             TextButton(onClick = { onSelectDate(today) }, enabled = !saving) { Label("Сегодня", 15, true, Berry) }
         }
@@ -92,11 +92,11 @@ internal fun Today(
         Label(selected.format(fullDate), 17, true)
         Spacer(Modifier.height(18.dp))
         RoseButton(
-            if (lastStart == selected) "Изменить дату начала" else "Отметить месячные",
+            if (selected in starts) "Изменить дату начала" else "Отметить месячные",
             Modifier.fillMaxWidth(.94f),
             enabled = !saving
         ) {
-            if (lastStart == selected) onEditDate() else onMark(selected)
+            onMark(selected)
         }
         if (lastStart != null) {
             Column(
@@ -117,7 +117,7 @@ internal fun Today(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Label("Выбрать день", 21, true)
-                DateGrid(today, selected, enabled = !saving, modifier = Modifier.fillMaxWidth()) {
+                DateGrid(today, selected, enabled = !saving, modifier = Modifier.fillMaxWidth(), markedStarts = starts) {
                     onSelectDate(it)
                     showCalendar = false
                 }
@@ -144,7 +144,7 @@ internal fun Today(
 private fun TodayWeek(
     today: LocalDate,
     selected: LocalDate,
-    lastStart: LocalDate?,
+    starts: Set<LocalDate>,
     enabled: Boolean,
     onSelect: (LocalDate) -> Unit
 ) {
@@ -174,7 +174,7 @@ private fun TodayWeek(
                         contentDescription = buildString {
                             if (date == today) append("Сегодня, ")
                             append(date.format(fullDate))
-                            if (date == lastStart) append(", начало месячных")
+                            if (date in starts) append(", начало месячных")
                         }
                     }
                     .heightIn(min = 60.dp).padding(vertical = 5.dp),
@@ -185,7 +185,7 @@ private fun TodayWeek(
                 Label(date.dayOfMonth.toString(), 19, true, foreground)
                 Box(
                     Modifier.size(4.dp).background(
-                        if (date == lastStart) foreground else Color.Transparent, Capsule
+                        if (date in starts) foreground else Color.Transparent, Capsule
                     )
                 )
             }

@@ -18,7 +18,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
@@ -31,7 +33,10 @@ internal fun NameStep(
     name: String,
     onNameChange: (String) -> Unit,
     onBack: () -> Unit,
-    onContinue: () -> Unit
+    onContinue: () -> Unit,
+    editing: Boolean,
+    saving: Boolean,
+    error: Boolean
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = LocalFocusManager.current
@@ -83,6 +88,7 @@ internal fun NameStep(
                     value = name,
                     onValueChange = onNameChange,
                     modifier = Modifier.fillMaxWidth(.86f).padding(top = 20.dp, bottom = 22.dp),
+                    enabled = !saving,
                     singleLine = true,
                     shape = Capsule,
                     textStyle = TextStyle(fontFamily = Nunito, fontSize = 20.sp),
@@ -102,9 +108,19 @@ internal fun NameStep(
                     )
                 )
             }
+            if (error) {
+                Box(Modifier.padding(12.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
+                    Label("Не удалось сохранить имя. Попробуй ещё раз.", 16, true)
+                }
+            }
             RoseButton(
-                if (name.isBlank()) "Продолжить без имени" else "Дальше",
+                when {
+                    editing -> "Сохранить имя"
+                    name.isBlank() -> "Продолжить без имени"
+                    else -> "Дальше"
+                },
                 Modifier.fillMaxWidth(.86f).heightIn(min = buttonHeight),
+                enabled = !saving,
                 trailingIcon = {
                     Icon(painterResource(R.drawable.ic_welcome_arrow), null, Modifier.size(24.dp), tint = Color.White)
                 },

@@ -54,7 +54,6 @@ private fun Setup(store: ProfileStore) {
     var saving by remember { mutableStateOf(false) }
     var retry by remember { mutableIntStateOf(0) }
     var confirm by remember { mutableStateOf(false) }
-    var editingDateOnly by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var today by remember { mutableStateOf(LocalDate.now()) }
     val lifecycle = androidx.activity.compose.LocalActivity.current as MainActivity
@@ -67,7 +66,6 @@ private fun Setup(store: ProfileStore) {
     }
 
     fun showProfile(profile: Profile?) {
-        editingDateOnly = false
         saved = profile
         name = profile?.name.orEmpty()
         start = profile?.lastStart
@@ -78,30 +76,30 @@ private fun Setup(store: ProfileStore) {
         error = false
         try { showProfile(store.profile.first()) } catch (_: IOException) { error = true }
     }
-    fun persist(profile: Profile?) {
+    fun persist(onFailure: (() -> Unit)? = null, onSuccess: () -> Unit = {}, transform: (Profile?) -> Profile?) {
         if (saving) return
         saving = true
         error = false
         scope.launch {
             try {
-                store.save(profile)
-                showProfile(profile)
+                showProfile(store.update(transform))
+                onSuccess()
             } catch (_: IOException) {
-                error = true
+                if (onFailure == null) error = true else onFailure()
             } finally { saving = false }
         }
     }
     fun back() {
         if (saving) return
         error = false
-        if (step == Step.Date && !editingDateOnly) step = Step.Name else showProfile(saved)
+        if (step == Step.Date) step = Step.Name else showProfile(saved)
     }
     BackHandler(step == Step.Name || step == Step.Date || saving) { back() }
     if (confirm) {
         AlertDialog(onDismissRequest = { confirm = false },
             title = { Label("Удалить профиль?", 22, true) },
             text = { Label("Имя, даты и записи дневника будут удалены с этого устройства.") },
-            confirmButton = { TextButton({ confirm = false; persist(null) }) { Label("Удалить", bold = true) } },
+            confirmButton = { TextButton({ confirm = false; persist { null } }) { Label("Удалить", bold = true) } },
             dismissButton = { TextButton({ confirm = false }) { Label("Отмена") } })
     }
 
@@ -120,7 +118,17 @@ private fun Setup(store: ProfileStore) {
                 name = name,
                 onNameChange = { if (it.length <= 48) name = it },
                 onBack = { if (acceptsPrimaryAction()) back() },
-                onContinue = { if (acceptsPrimaryAction()) step = Step.Date }
+                onContinue = {
+                    if (acceptsPrimaryAction() && !saving) {
+                        if (saved == null) step = Step.Date else {
+                            val newName = name.trim().ifEmpty { null }
+                            persist { current -> current?.copy(name = newName) ?: throw IOException("Profile is unavailable") }
+                        }
+                    }
+                },
+                editing = saved != null,
+                saving = saving,
+                error = error
             )
             return@AnimatedContent
         }
@@ -136,7 +144,9 @@ private fun Setup(store: ProfileStore) {
                     if (acceptsPrimaryAction()) {
                         val currentDate = LocalDate.now()
                         val profile = profileFrom(name, start, currentDate)
-                        if (profile != null) persist(profile) else today = currentDate
+                        if (profile != null) {
+                            persist { current -> current ?: profile }
+                        } else today = currentDate
                     }
                 }
             )
@@ -146,23 +156,23 @@ private fun Setup(store: ProfileStore) {
             saved?.let { profile ->
                 MainScreen(
                     store, profile, today, saving, error,
-                    onMark = { date ->
+                    onPeriodChange = { original, replacement, onFailure, onSuccess ->
                         if (acceptsPrimaryAction()) {
                             today = LocalDate.now()
-                            profileFrom(profile.name.orEmpty(), date, today)?.let { persist(it) }
+                            persist(onFailure, onSuccess) { current ->
+                                val value = current ?: throw IOException("Profile is unavailable")
+                                if ((original != null && original !in value.periods) ||
+                                    (replacement != null && value.periods.periodError(replacement, original, today) != null)
+                                ) throw IOException("Period cannot be updated")
+                                val remaining = value.periods.filterNot { it == original }
+                                value.copy(periods = (remaining + listOfNotNull(replacement)).sortedBy { it.start })
+                            }
                         }
                     },
                     onEdit = {
                         if (acceptsPrimaryAction() && !saving) {
                             error = false
                             step = Step.Name
-                        }
-                    },
-                    onEditDate = {
-                        if (acceptsPrimaryAction() && !saving) {
-                            error = false
-                            editingDateOnly = true
-                            step = Step.Date
                         }
                     },
                     onDelete = { if (acceptsPrimaryAction() && !saving) confirm = true }

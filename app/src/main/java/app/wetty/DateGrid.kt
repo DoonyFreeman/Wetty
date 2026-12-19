@@ -46,10 +46,12 @@ internal fun DateGrid(
     chosen: LocalDate?,
     enabled: Boolean,
     modifier: Modifier = Modifier,
+    markedStarts: Set<LocalDate> = emptySet(),
+    initialDate: LocalDate = chosen ?: today,
     select: (LocalDate) -> Unit
 ) {
     val latestMonth = YearMonth.from(today)
-    var viewedMonth by rememberSaveable { mutableStateOf(YearMonth.from(chosen ?: today)) }
+    var viewedMonth by rememberSaveable { mutableStateOf(YearMonth.from(initialDate)) }
     val month = minOf(viewedMonth, latestMonth)
     val first = month.atDay(1)
     val offset = first.dayOfWeek.value - 1
@@ -87,7 +89,7 @@ internal fun DateGrid(
                         val cell = Modifier.weight(1f).heightIn(min = 48.dp)
                         if (day in 1..month.lengthOfMonth()) {
                             val date = month.atDay(day)
-                            CalendarDay(date, today, date == chosen, enabled && date <= today, cell) { select(date) }
+                            CalendarDay(date, today, date == chosen, date in markedStarts, enabled && date <= today, cell) { select(date) }
                         } else {
                             Spacer(cell)
                         }
@@ -123,6 +125,7 @@ private fun CalendarDay(
     date: LocalDate,
     today: LocalDate,
     active: Boolean,
+    marked: Boolean,
     enabled: Boolean,
     modifier: Modifier,
     select: () -> Unit
@@ -131,7 +134,11 @@ private fun CalendarDay(
     Box(
         modifier.clip(dayShape).selectable(active, enabled = enabled, role = Role.Button, onClick = select)
             .semantics {
-                contentDescription = if (date == today) "Сегодня, ${date.format(fullDate)}" else date.format(fullDate)
+                contentDescription = buildString {
+                    if (date == today) append("Сегодня, ")
+                    append(date.format(fullDate))
+                    if (marked) append(", начало месячных")
+                }
             },
         contentAlignment = Alignment.Center
     ) {
@@ -145,6 +152,10 @@ private fun CalendarDay(
                 scaleY = scaleX
             }.background(dayFill, dayShape).border(1.dp, dayRim, dayShape)
         )
+        if (marked) {
+            Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp)
+                .size(4.dp).background(if (active) Color.White else Berry, CircleShape))
+        }
         Label(
             date.dayOfMonth.toString(), 17, true,
             when {

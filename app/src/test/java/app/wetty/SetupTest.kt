@@ -8,7 +8,7 @@ class SetupTest {
     private val today = LocalDate.of(2026, 12, 18)
 
     @Test fun optionalFieldsStayUnknown() {
-        assertEquals(Profile(null, null), profileFrom("   ", null, today))
+        assertEquals(Profile(null, emptyList()), profileFrom("   ", null, today))
     }
 
     @Test fun rejectsFutureStart() {

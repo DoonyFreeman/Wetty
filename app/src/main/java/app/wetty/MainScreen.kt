@@ -5,7 +5,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -25,9 +24,8 @@ internal fun MainScreen(
     today: LocalDate,
     saving: Boolean,
     error: Boolean,
-    onMark: (LocalDate) -> Unit,
+    onPeriodChange: (Period?, Period?, () -> Unit, () -> Unit) -> Unit,
     onEdit: () -> Unit,
-    onEditDate: () -> Unit,
     onDelete: () -> Unit
 ) {
     var tab by rememberSaveable { mutableStateOf(MainTab.Today) }
@@ -38,9 +36,16 @@ internal fun MainScreen(
     var diaryCategory by rememberSaveable { mutableStateOf<DiaryCategory?>(null) }
     var diaryLocked by remember { mutableStateOf(false) }
     val diaryDate = diaryEpoch?.let(LocalDate::ofEpochDay)
-    var confirmDate by remember { mutableStateOf<LocalDate?>(null) }
+    var editorEpoch by rememberSaveable { mutableStateOf<Long?>(null) }
+    var addingPeriod by rememberSaveable { mutableStateOf(false) }
     val selected = selectedEpoch?.let(LocalDate::ofEpochDay)?.coerceAtMost(today) ?: today
     val lastStart = profile.lastStart
+    val starts = remember(profile.periods) { profile.periods.mapTo(mutableSetOf()) { it.start } }
+
+    fun editPeriod(date: LocalDate) {
+        addingPeriod = false
+        editorEpoch = date.toEpochDay()
+    }
 
     fun selectDate(date: LocalDate) {
         selectedEpoch = if (date == today) null else date.toEpochDay()
@@ -84,11 +89,10 @@ internal fun MainScreen(
                             MainTab.Today -> Today(
                                 profile, today, selected, saving,
                                 onSelectDate = ::selectDate,
-                                onMark = { confirmDate = it },
-                                onEdit = onEdit, onEditDate = onEditDate, onDelete = onDelete
+                                onMark = ::editPeriod, onEdit = onEdit, onDelete = onDelete
                             )
                             MainTab.Calendar -> MainTabPage(tab.label) {
-                                DateGrid(today, selected, enabled = !saving, modifier = Modifier.fillMaxWidth(), select = ::selectDate)
+                                DateGrid(today, selected, enabled = !saving, modifier = Modifier.fillMaxWidth(), markedStarts = starts, select = ::selectDate)
                                 Column(
                                     Modifier.fillMaxWidth().padding(top = 16.dp).glass().padding(16.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally
@@ -97,31 +101,25 @@ internal fun MainScreen(
                                     Spacer(Modifier.height(6.dp))
                                     val day = profile.dayOn(selected)
                                     Label(when {
-                                        selected == lastStart -> "Начало месячных"
+                                        selected in starts -> "Начало месячных"
                                         day != null -> "День цикла · " + day
                                         lastStart != null -> "До отмеченного начала"
                                         else -> "Дата начала не указана"
                                     }, 16)
+                                    if (selected in starts) {
+                                        TextButton(onClick = { editPeriod(selected) }, enabled = !saving) {
+                                            Label("Изменить даты", 15, true, Berry)
+                                        }
+                                    }
                                     TextButton(onClick = { openDiary(null) }, enabled = !saving) {
                                         Label("Открыть дневник", 15, true, Berry)
                                     }
                                 }
                             }
-                            MainTab.Analytics -> MainTabPage(tab.label) {
-                                Column(
-                                    Modifier.fillMaxWidth().glass().padding(20.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    Label("История цикла", 21, true)
-                                    Spacer(Modifier.height(8.dp))
-                                    if (lastStart != null) Label(lastStart.format(fullDate), 26, true, Berry)
-                                    Label(
-                                        if (lastStart == null) "Добавь дату начала месячных через +."
-                                        else "Последнее начало месячных",
-                                        16
-                                    )
-                                }
-                            }
+                            MainTab.Analytics -> AnalyticsScreen(
+                                profile.periods, today, saving, edit = ::editPeriod,
+                                add = { addingPeriod = true; editorEpoch = today.toEpochDay() }
+                            )
                             MainTab.ForYou -> MainTabPage(tab.label) {
                                 Column(
                                     Modifier.fillMaxWidth().glass().padding(20.dp),
@@ -130,7 +128,7 @@ internal fun MainScreen(
                                     Image(painterResource(R.drawable.wetty_reading), null, Modifier.size(145.dp))
                                     Label("Как вести дневник цикла", 22, true)
                                     Spacer(Modifier.height(8.dp))
-                                    Label("Когда начнутся месячные, выбери дату и нажми +. Последнюю отметку можно посмотреть на главной или в календаре.", 17)
+                                    Label("Когда начнутся месячные, выбери дату и нажми +. Даты можно посмотреть в календаре и аналитике.", 17)
                                 }
                             }
                         }
@@ -141,7 +139,7 @@ internal fun MainScreen(
                     adding, selected, !saving, onClose = { adding = false },
                     onMark = {
                         adding = false
-                        if (selected == lastStart) onEditDate() else confirmDate = selected
+                        editPeriod(selected)
                     },
                     onCategory = ::openDiary
                 )
@@ -166,24 +164,15 @@ internal fun MainScreen(
         )
     }
 
-    confirmDate?.let { date ->
-        AlertDialog(
-            onDismissRequest = { confirmDate = null },
-            title = { Label("Отметить начало месячных?", 22, true) },
-            text = {
-                Column {
-                    Label(date.format(fullDate), 18, true)
-                    if (lastStart != null) {
-                        Spacer(Modifier.height(8.dp))
-                        Label("В профиле будет сохранена новая дата вместо " + lastStart.format(fullDate) + ".", 15)
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { confirmDate = null; onMark(date) }) { Label("Сохранить", 16, true) }
-            },
-            dismissButton = { TextButton(onClick = { confirmDate = null }) { Label("Отмена", 16) } }
-        )
+    editorEpoch?.let { epoch ->
+        val date = LocalDate.ofEpochDay(epoch)
+        key(epoch) {
+            PeriodEditor(
+                date, addingPeriod, profile.periods, today, saving,
+                onClose = { editorEpoch = null },
+                onSave = onPeriodChange
+            )
+        }
     }
 }
 
