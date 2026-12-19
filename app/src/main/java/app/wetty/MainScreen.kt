@@ -1,7 +1,6 @@
 package app.wetty
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -12,7 +11,6 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
@@ -51,10 +49,10 @@ internal fun MainScreen(
         selectedEpoch = if (date == today) null else date.toEpochDay()
     }
 
-    fun openDiary(category: DiaryCategory?) {
+    fun openDiary(category: DiaryCategory?, date: LocalDate = selected) {
         adding = false
         diaryCategory = category
-        diaryEpoch = selected.toEpochDay()
+        diaryEpoch = date.toEpochDay()
     }
 
     BackHandler(enabled = !saving && diaryDate == null && (adding || tab != MainTab.Today)) {
@@ -120,16 +118,8 @@ internal fun MainScreen(
                                 profile.periods, today, saving, edit = ::editPeriod,
                                 add = { addingPeriod = true; editorEpoch = today.toEpochDay() }
                             )
-                            MainTab.ForYou -> MainTabPage(tab.label) {
-                                Column(
-                                    Modifier.fillMaxWidth().glass().padding(20.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    Image(painterResource(R.drawable.wetty_reading), null, Modifier.size(145.dp))
-                                    Label("Как вести дневник цикла", 22, true)
-                                    Spacer(Modifier.height(8.dp))
-                                    Label("Когда начнутся месячные, выбери дату и нажми +. Даты можно посмотреть в календаре и аналитике.", 17)
-                                }
+                            MainTab.ForYou -> ForYouScreen(store, profile.periods, today, adding) { date ->
+                                openDiary(DiaryCategory.Symptoms, date)
                             }
                         }
                     }
@@ -141,7 +131,7 @@ internal fun MainScreen(
                         adding = false
                         editPeriod(selected)
                     },
-                    onCategory = ::openDiary
+                    onCategory = { openDiary(it) }
                 )
             }
         }

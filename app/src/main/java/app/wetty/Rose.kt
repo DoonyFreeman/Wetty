@@ -34,3 +34,10 @@ fun Label(value: String, size: Int = 17, bold: Boolean = false, color: Color = P
 fun Modifier.glass() = clip(RoundedCornerShape(30.dp))
     .background(Brush.verticalGradient(listOf(Color.White.copy(.8f), Color(0xFFFFDCE9), Color.White.copy(.5f))))
     .border(1.5.dp, Color.White, RoundedCornerShape(30.dp))
+
+internal fun Modifier.roseFramedGlass(): Modifier = shadow(
+    7.dp, RoundedCornerShape(30.dp), spotColor = Berry.copy(alpha = .26f)
+).glass().border(
+    3.dp, Brush.linearGradient(listOf(Color.White, Color(0xFFFDD8ED), Color(0xFFF2DDFC), Color.White)),
+    RoundedCornerShape(30.dp)
+)

@@ -24,6 +24,7 @@ class ProfileStore(context: Context) {
     private val complete = stringPreferencesKey("complete")
 
     private val periods = stringSetPreferencesKey("periods")
+    private val savedArticles = stringSetPreferencesKey("saved_articles")
 
     val profile = store.data.map { it.readProfile() }
 
@@ -55,6 +56,30 @@ class ProfileStore(context: Context) {
         }
     }.readProfile()
 
+    internal suspend fun forYouData(windows: List<List<LocalDate>>): ForYouData {
+        val prefs = store.data.first()
+        val bookmarks = prefs[savedArticles].orEmpty()
+        return try {
+            val symptoms = buildMap {
+                for (date in windows.flatten()) {
+                    val raw = prefs[diaryKey(date)] ?: continue
+                    val marks = JSONObject(raw).readMarks(DiaryCategory.Symptoms)
+                    put(date, DiarySymptom.entries.filter { it.title in marks }.toSet())
+                }
+            }
+            ForYouData(findObservation(windows, symptoms), bookmarks)
+        } catch (_: JSONException) {
+            ForYouData(null, bookmarks, observationUnavailable = true)
+        }
+    }
+
+    internal suspend fun setArticleSaved(article: Article, saved: Boolean): Set<String> = store.edit { prefs ->
+        if (prefs[complete] == null) throw IOException("Profile is unavailable")
+        val previous = prefs[savedArticles].orEmpty()
+        val updated = if (saved) previous + article.id else previous - article.id
+        if (updated.isEmpty()) prefs.remove(savedArticles) else prefs[savedArticles] = updated
+    }[savedArticles].orEmpty()
+
     internal suspend fun diary(date: LocalDate): DayEntry {
         val raw = store.data.first()[diaryKey(date)] ?: return DayEntry()
         return try {
@@ -62,8 +87,7 @@ class ProfileStore(context: Context) {
             DayEntry(buildMap {
                 for (category in DiaryCategory.entries) {
                     if (!json.has(category.name)) continue
-                    val values = json.getJSONArray(category.name)
-                    put(category, List(values.length()) { values.getString(it) })
+                    put(category, json.readMarks(category))
                 }
             })
         } catch (_: JSONException) {
@@ -83,4 +107,15 @@ class ProfileStore(context: Context) {
 
     private fun diaryKey(date: LocalDate) = stringPreferencesKey("diary_" + date.toEpochDay())
 
+    private fun JSONObject.readMarks(category: DiaryCategory): List<String> {
+        if (!has(category.name)) return emptyList()
+        val values = getJSONArray(category.name)
+        return List(values.length()) { values.getString(it) }
+    }
 }
+
+internal data class ForYouData(
+    val observation: CycleObservation?,
+    val bookmarks: Set<String>,
+    val observationUnavailable: Boolean = false
+)

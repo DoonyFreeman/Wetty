@@ -29,7 +29,7 @@ import kotlinx.coroutines.launch
 import java.io.IOException
 import java.time.LocalDate
 
-private val symptoms = listOf("Сонливость", "Усталость", "Боль", "Вздутие", "Головная боль", "Тошнота")
+private val symptoms = DiarySymptom.entries.map { it.title }
 private val moods = mapOf(
     "Радость" to R.drawable.wetty_mood_joy,
     "Спокойствие" to R.drawable.wetty_mood_calm,

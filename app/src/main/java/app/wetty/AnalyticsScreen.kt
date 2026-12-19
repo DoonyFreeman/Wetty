@@ -35,13 +35,21 @@ private val pinkPill = Brush.verticalGradient(listOf(Color(0xFFFF87B3), Color(0x
 private val pinkRim = Brush.linearGradient(listOf(Color.White, Color(0xFFF9B2D3), Color(0xFFF875A7)))
 
 @Composable
-internal fun RoseSegments(options: List<String>, selected: Int, enabled: Boolean, onSelect: (Int) -> Unit) {
+internal fun RoseSegments(
+    options: List<String>,
+    selected: Int,
+    enabled: Boolean,
+    weights: List<Float> = List(options.size) { 1f },
+    onSelect: (Int) -> Unit
+) {
     BoxWithConstraints(
         Modifier.fillMaxWidth().background(Color(0xFFFFDCEB), Capsule)
             .border(1.dp, Color.White, Capsule).padding(3.dp)
     ) {
-        val width = maxWidth / options.size
-        val offset by animateDpAsState(width * selected, spring(dampingRatio = .79f, stiffness = 510f), label = "segment")
+        val unit = maxWidth / weights.sum()
+        val motion = spring<androidx.compose.ui.unit.Dp>(dampingRatio = .79f, stiffness = 510f)
+        val width by animateDpAsState(unit * weights[selected], motion, label = "segment width")
+        val offset by animateDpAsState(unit * weights.take(selected).sum(), motion, label = "segment offset")
         Box(
             Modifier.matchParentSize().wrapContentWidth(Alignment.Start).offset(x = offset)
                 .width(width).shadow(3.dp, Capsule).background(pinkPill, Capsule).border(1.dp, pinkRim, Capsule)
@@ -50,7 +58,7 @@ internal fun RoseSegments(options: List<String>, selected: Int, enabled: Boolean
             options.forEachIndexed { index, text ->
                 val active = index == selected
                 Box(
-                    Modifier.weight(1f).clip(Capsule)
+                    Modifier.weight(weights[index]).clip(Capsule)
                         .selectable(active, enabled, role = Role.Tab) { onSelect(index) }
                         .heightIn(min = 45.dp).padding(horizontal = 3.dp, vertical = 5.dp),
                     contentAlignment = Alignment.Center
@@ -80,7 +88,7 @@ internal fun AnalyticsScreen(
         RoseSegments(AnalyticsRange.entries.map { it.title }, range.ordinal, !saving) {
             range = AnalyticsRange.entries[it]
         }
-        Column(Modifier.fillMaxWidth().analyticsGlass().padding(15.dp)) {
+        Column(Modifier.fillMaxWidth().roseFramedGlass().padding(15.dp)) {
             Box(Modifier.semantics { heading() }) { Label("Длина цикла", 23, true) }
             if (cycles.isEmpty()) {
                 Spacer(Modifier.height(8.dp))
@@ -99,7 +107,7 @@ internal fun AnalyticsScreen(
                 Label("Завершённые циклы · $count", 13)
             }
         }
-        Column(Modifier.fillMaxWidth().analyticsGlass().padding(horizontal = 15.dp, vertical = 10.dp)) {
+        Column(Modifier.fillMaxWidth().roseFramedGlass().padding(horizontal = 15.dp, vertical = 10.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween) {
                 Box(Modifier.weight(1f).semantics { heading() }) { Label("История циклов", 22, true) }
@@ -130,7 +138,7 @@ internal fun AnalyticsScreen(
         }
         if (current != null) {
             Row(
-                Modifier.fillMaxWidth().analyticsGlass().clickable(enabled = !saving, role = Role.Button) { edit(current.start) }
+                Modifier.fillMaxWidth().roseFramedGlass().clickable(enabled = !saving, role = Role.Button) { edit(current.start) }
                     .padding(horizontal = 16.dp, vertical = 13.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
@@ -182,8 +190,3 @@ private fun LegendItem(title: String, color: Color) {
         Label(title, 12)
     }
 }
-
-private fun Modifier.analyticsGlass(): Modifier = shadow(
-    7.dp, androidx.compose.foundation.shape.RoundedCornerShape(29.dp), spotColor = Berry.copy(alpha = .26f)
-).glass().border(3.dp, Brush.linearGradient(listOf(Color.White, Color(0xFFFDD8ED), Color(0xFFF2DDFC), Color.White)),
-    androidx.compose.foundation.shape.RoundedCornerShape(30.dp))
