@@ -1,5 +1,6 @@
 package app.wetty
 
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -16,21 +17,41 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.*
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 class MainActivity : ComponentActivity() {
-    companion object { private var shared: ProfileStore? = null }
+    internal var openReminderDiary by mutableStateOf(false)
+        private set
+
+    private fun readReminder(intent: Intent) {
+        if (intent.action == DiaryReminder.OPEN_DIARY) {
+            openReminderDiary = true
+            intent.action = Intent.ACTION_MAIN
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        readReminder(intent)
+    }
+
+    internal fun reminderOpened() {
+        openReminderDiary = false
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        readReminder(intent)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(false)
-        val store = shared ?: ProfileStore(applicationContext).also { shared = it }
+        val store = ProfileStore.get(this)
         setContent { WettyApp(store, this) }
     }
 }
@@ -73,9 +94,19 @@ private fun Setup(store: ProfileStore, saved: Profile?, onProfileChange: (Profil
     val scope = rememberCoroutineScope()
     var today by remember { mutableStateOf(LocalDate.now()) }
     val lifecycle = androidx.activity.compose.LocalActivity.current as MainActivity
+    suspend fun syncReminders(reset: Boolean = false) {
+        try {
+            DiaryReminder.refresh(lifecycle.applicationContext, store, reset)
+        } catch (_: IOException) {
+            // Profile data may be unavailable while Android is restoring access to storage.
+        }
+    }
     DisposableEffect(lifecycle) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) today = LocalDate.now()
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                today = LocalDate.now()
+                scope.launch { syncReminders() }
+            }
         }
         lifecycle.lifecycle.addObserver(observer)
         onDispose { lifecycle.lifecycle.removeObserver(observer) }
@@ -98,7 +129,14 @@ private fun Setup(store: ProfileStore, saved: Profile?, onProfileChange: (Profil
         error = false
         scope.launch {
             try {
-                showProfile(store.update(transform))
+                val updated = withContext(NonCancellable) {
+                    val profile = store.update(transform)
+                    if (saved?.preferences?.diaryReminder != profile?.preferences?.diaryReminder ||
+                        saved?.preferences?.reminderMinute != profile?.preferences?.reminderMinute
+                    ) syncReminders(reset = true)
+                    profile
+                }
+                showProfile(updated)
                 onSuccess()
             } catch (_: IOException) {
                 if (onFailure == null) error = true else onFailure()
@@ -192,7 +230,9 @@ private fun Setup(store: ProfileStore, saved: Profile?, onProfileChange: (Profil
                             }
                         }
                     },
-                    onDelete = { if (acceptsPrimaryAction() && !saving) confirm = true }
+                    onDelete = { if (acceptsPrimaryAction() && !saving) confirm = true },
+                    openReminderDiary = lifecycle.openReminderDiary && acceptsPrimaryAction() && !confirm,
+                    onReminderOpened = lifecycle::reminderOpened
                 )
             }
             return@AnimatedContent

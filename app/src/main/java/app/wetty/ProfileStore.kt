@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
@@ -17,6 +18,15 @@ import java.io.IOException
 import java.time.LocalDate
 
 class ProfileStore(context: Context) {
+    companion object {
+        private var shared: ProfileStore? = null
+
+        @Synchronized
+        internal fun get(context: Context): ProfileStore =
+            shared ?: ProfileStore(context.applicationContext).also { shared = it }
+    }
+
+    private val app = context.applicationContext
     private val store = PreferenceDataStoreFactory.create {
         context.noBackupFilesDir.resolve("profile.preferences_pb")
     }
@@ -29,6 +39,10 @@ class ProfileStore(context: Context) {
     private val palette = stringPreferencesKey("palette")
     private val animateWetty = booleanPreferencesKey("animate_wetty")
     private val hideRecentPreview = booleanPreferencesKey("hide_recent_preview")
+
+    private val diaryReminder = booleanPreferencesKey("diary_reminder")
+    private val reminderMinute = intPreferencesKey("reminder_minute")
+    private val lastReminderDay = longPreferencesKey("last_reminder_day")
 
     val profile = store.data.map { it.readProfile() }
 
@@ -46,7 +60,9 @@ class ProfileStore(context: Context) {
             WettyPreferences(
                 palette = WettyPalette.entries.firstOrNull { it.name == this[palette] } ?: WettyPalette.Rose,
                 animateWetty = this[animateWetty] ?: true,
-                hideRecentPreview = this[hideRecentPreview] ?: false
+                hideRecentPreview = this[hideRecentPreview] ?: false,
+                diaryReminder = this[diaryReminder] ?: false,
+                reminderMinute = readReminderMinute()
             )
         )
     }
@@ -63,12 +79,35 @@ class ProfileStore(context: Context) {
             prefs[palette] = profile.preferences.palette.name
             prefs[animateWetty] = profile.preferences.animateWetty
             prefs[hideRecentPreview] = profile.preferences.hideRecentPreview
+            prefs[diaryReminder] = profile.preferences.diaryReminder
+            prefs[reminderMinute] = profile.preferences.reminderMinute
             prefs[periods] = profile.periods.mapTo(mutableSetOf()) { period ->
                 val first = period.start.toEpochDay().toString()
                 period.end?.let { first + ":" + it.toEpochDay() } ?: first
             }
         }
     }.readProfile()
+
+    private fun Preferences.readReminderMinute() =
+        this[reminderMinute]?.takeIf { it in 0 until 24 * 60 } ?: DEFAULT_REMINDER_MINUTE
+
+    internal suspend fun activeReminderMinute(): Int? = store.data.first().let { prefs ->
+        prefs.readReminderMinute().takeIf { prefs[complete] != null && prefs[diaryReminder] == true }
+    }
+
+    internal suspend fun claimDiaryReminder(date: LocalDate, minute: Int): Boolean {
+        var claimed = false
+        store.edit { prefs ->
+            val day = date.toEpochDay()
+            if (prefs[complete] != null && prefs[diaryReminder] == true && prefs.readReminderMinute() == minute &&
+                prefs[diaryKey(date)] == null && (prefs[lastReminderDay] ?: Long.MIN_VALUE) < day
+            ) {
+                prefs[lastReminderDay] = day
+                claimed = true
+            }
+        }
+        return claimed
+    }
 
     internal suspend fun forYouData(windows: List<List<LocalDate>>): ForYouData {
         val prefs = store.data.first()
@@ -117,6 +156,7 @@ class ProfileStore(context: Context) {
             if (prefs[complete] == null) throw IOException("Profile is unavailable")
             if (entry.entries.isEmpty()) prefs.remove(key) else prefs[key] = json.toString()
         }
+        if (entry.entries.isNotEmpty() && date == LocalDate.now()) DiaryReminder.dismiss(app)
     }
 
     private fun diaryKey(date: LocalDate) = stringPreferencesKey("diary_" + date.toEpochDay())

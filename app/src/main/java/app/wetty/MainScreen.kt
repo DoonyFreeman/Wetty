@@ -25,7 +25,9 @@ internal fun MainScreen(
     onPeriodChange: (Period?, Period?, () -> Unit, () -> Unit) -> Unit,
     onSaveName: (String, () -> Unit) -> Unit,
     onPreferences: (WettyPreferences) -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    openReminderDiary: Boolean,
+    onReminderOpened: () -> Unit
 ) {
     var tab by rememberSaveable { mutableStateOf(MainTab.Today) }
     val tabState = rememberSaveableStateHolder()
@@ -55,6 +57,15 @@ internal fun MainScreen(
         adding = false
         diaryCategory = category
         diaryEpoch = date.toEpochDay()
+    }
+
+    LaunchedEffect(openReminderDiary, saving, diaryDate, editorEpoch, addingPeriod) {
+        if (!openReminderDiary || saving || diaryDate != null || editorEpoch != null || addingPeriod) return@LaunchedEffect
+        settings = null
+        tab = MainTab.Today
+        selectDate(today)
+        openDiary(category = null, date = today)
+        onReminderOpened()
     }
 
     fun backFromSettings() {

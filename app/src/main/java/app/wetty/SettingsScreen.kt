@@ -1,6 +1,13 @@
 package app.wetty
 
+import android.Manifest
+import android.app.TimePickerDialog
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -43,6 +50,10 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import java.util.Locale
 
 internal enum class SettingsPage(val title: String, val icon: Int? = null) {
     Groups("Настройки"),
@@ -70,6 +81,7 @@ internal fun SettingsScreen(
     deleteProfile: () -> Unit
 ) {
     val preferences = profile.preferences
+    val notificationsAllowed = rememberNotificationsAllowed()
     Column(Modifier.fillMaxSize()) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
@@ -89,7 +101,7 @@ internal fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             when (page) {
-                SettingsPage.Groups -> SettingsGroups(profile, enabled, open)
+                SettingsPage.Groups -> SettingsGroups(profile, enabled, notificationsAllowed, open)
                 SettingsPage.Name -> NameSettings(profile.name, enabled, saveName)
                 SettingsPage.Cycle -> SettingsCard {
                     val lastStart = profile.lastStart
@@ -103,10 +115,9 @@ internal fun SettingsScreen(
                     }
                     TextButton(onClick = openHistory, enabled = enabled) { Label("История циклов", 16, true, Berry) }
                 }
-                SettingsPage.Notifications -> SettingsCard {
-                    EditorialText("Напоминания выключены", 19, bold = true)
-                    EditorialText("Расписание и текст напоминаний появятся в отдельном обновлении.", 16)
-                }
+                SettingsPage.Notifications -> NotificationSettings(
+                    preferences, enabled, notificationsAllowed, setPreferences
+                )
                 SettingsPage.Appearance -> SettingsCard {
                     Column(Modifier.selectableGroup()) {
                         WettyPalette.entries.forEach { palette ->
@@ -176,7 +187,12 @@ internal fun SettingsScreen(
 }
 
 @Composable
-private fun SettingsGroups(profile: Profile, enabled: Boolean, open: (SettingsPage) -> Unit) {
+private fun SettingsGroups(
+    profile: Profile,
+    enabled: Boolean,
+    notificationsAllowed: Boolean,
+    open: (SettingsPage) -> Unit
+) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -201,7 +217,14 @@ private fun SettingsGroups(profile: Profile, enabled: Boolean, open: (SettingsPa
     SettingsGroup("Цикл и напоминания") {
         SettingsRow(SettingsPage.Cycle, enabled, open)
         SettingsDivider()
-        SettingsRow(SettingsPage.Notifications, enabled, open) { EditorialText("Выкл.", 14) }
+        SettingsRow(SettingsPage.Notifications, enabled, open) {
+            val label = when {
+                !profile.preferences.diaryReminder -> "Выкл."
+                !notificationsAllowed -> "Пауза"
+                else -> "Вкл."
+            }
+            EditorialText(label, 14)
+        }
     }
     SettingsGroup("Внешний вид") {
         SettingsRow(SettingsPage.Appearance, enabled, open) {
@@ -223,6 +246,92 @@ private fun SettingsGroups(profile: Profile, enabled: Boolean, open: (SettingsPa
         SettingsRow(SettingsPage.Transfer, enabled, open)
         SettingsDivider()
         SettingsRow(SettingsPage.About, enabled, open)
+    }
+}
+
+@Composable
+private fun rememberNotificationsAllowed(): Boolean {
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var allowed by remember(context) { mutableStateOf(DiaryReminder.canNotify(context)) }
+    DisposableEffect(context, lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) allowed = DiaryReminder.canNotify(context)
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    return allowed
+}
+
+@Composable
+private fun NotificationSettings(
+    preferences: WettyPreferences,
+    enabled: Boolean,
+    notificationsAllowed: Boolean,
+    setPreferences: (WettyPreferences) -> Unit
+) {
+    val context = LocalContext.current
+    val current by rememberUpdatedState(preferences)
+    val update by rememberUpdatedState(setPreferences)
+    var denied by rememberSaveable { mutableStateOf(false) }
+    var editingTime by rememberSaveable { mutableStateOf(false) }
+    var grantedNow by remember { mutableStateOf(false) }
+    val requestPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        denied = !granted
+        grantedNow = granted
+        if (granted) update(current.copy(diaryReminder = true))
+    }
+    val allowed = notificationsAllowed || grantedNow && DiaryReminder.canNotify(context)
+    val blocked = !allowed && (denied || preferences.diaryReminder)
+    fun systemSettings() {
+        context.startActivity(
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+        )
+    }
+
+    SettingsCard {
+        SettingsToggle("Напоминание о дневнике", preferences.diaryReminder, enabled) { turnOn ->
+            when {
+                !turnOn || allowed -> setPreferences(preferences.copy(diaryReminder = turnOn))
+                blocked -> systemSettings()
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED ->
+                    requestPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                else -> {
+                    setPreferences(preferences.copy(diaryReminder = true))
+                    systemSettings()
+                }
+            }
+        }
+        val hour = preferences.reminderMinute / 60
+        val minute = preferences.reminderMinute % 60
+        if (editingTime) {
+            DisposableEffect(context) {
+                val dialog = TimePickerDialog(context, { _, h, m ->
+                    update(current.copy(reminderMinute = h * 60 + m))
+                }, hour, minute, true)
+                dialog.setOnDismissListener { editingTime = false }
+                dialog.show()
+                onDispose {
+                    dialog.setOnDismissListener(null)
+                    dialog.dismiss()
+                }
+            }
+        }
+        TextButton(enabled = enabled, onClick = { editingTime = true }) {
+            Label(String.format(Locale.ROOT, "Время · %02d:%02d", hour, minute), 16, true, Berry)
+        }
+        EditorialText("Раз в день. Если в дневнике уже есть отметки, Ветти пропустит напоминание.", 15)
+        EditorialText("Android может доставить его позже выбранного времени.", 15)
+        if (blocked) {
+            EditorialText("Android сейчас блокирует уведомления Wetty.", 15, bold = true)
+            TextButton(onClick = ::systemSettings) { Label("Настройки Android", 16, true, Berry) }
+        }
+    }
+    SettingsCard {
+        EditorialText("Текст уведомления", 17, bold = true)
+        EditorialText("Время твоего напоминания", 16)
     }
 }
 

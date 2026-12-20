@@ -26,7 +26,9 @@ enum class WettyPalette(
 data class WettyPreferences(
     val palette: WettyPalette = WettyPalette.Rose,
     val animateWetty: Boolean = true,
-    val hideRecentPreview: Boolean = false
+    val hideRecentPreview: Boolean = false,
+    val diaryReminder: Boolean = false,
+    val reminderMinute: Int = DEFAULT_REMINDER_MINUTE
 )
 
 internal val LocalWettyPalette = staticCompositionLocalOf { WettyPalette.Rose }
