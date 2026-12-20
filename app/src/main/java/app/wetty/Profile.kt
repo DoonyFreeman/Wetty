@@ -3,7 +3,11 @@ package app.wetty
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
-data class Profile(val name: String?, val periods: List<Period>) {
+data class Profile(
+    val name: String?,
+    val periods: List<Period>,
+    val preferences: WettyPreferences = WettyPreferences()
+) {
     val lastStart: LocalDate? get() = periods.lastOrNull()?.start
 
     fun dayOn(date: LocalDate): Long? = periods.lastOrNull { it.start <= date }?.start?.let {

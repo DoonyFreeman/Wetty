@@ -3,6 +3,7 @@ package app.wetty
 import android.content.Context
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -25,6 +26,9 @@ class ProfileStore(context: Context) {
 
     private val periods = stringSetPreferencesKey("periods")
     private val savedArticles = stringSetPreferencesKey("saved_articles")
+    private val palette = stringPreferencesKey("palette")
+    private val animateWetty = booleanPreferencesKey("animate_wetty")
+    private val hideRecentPreview = booleanPreferencesKey("hide_recent_preview")
 
     val profile = store.data.map { it.readProfile() }
 
@@ -37,7 +41,14 @@ class ProfileStore(context: Context) {
             }
             Period(start, end)
         }?.sortedBy { it.start } ?: listOfNotNull(this[start]?.let { Period(LocalDate.ofEpochDay(it)) })
-        return Profile(this[name], history)
+        return Profile(
+            this[name], history,
+            WettyPreferences(
+                palette = WettyPalette.entries.firstOrNull { it.name == this[palette] } ?: WettyPalette.Rose,
+                animateWetty = this[animateWetty] ?: true,
+                hideRecentPreview = this[hideRecentPreview] ?: false
+            )
+        )
     }
 
     suspend fun update(transform: (Profile?) -> Profile?): Profile? = store.edit { prefs ->
@@ -49,6 +60,9 @@ class ProfileStore(context: Context) {
             prefs.remove(start)
             prefs[complete] = "yes"
             profile.name?.let { prefs[name] = it }
+            prefs[palette] = profile.preferences.palette.name
+            prefs[animateWetty] = profile.preferences.animateWetty
+            prefs[hideRecentPreview] = profile.preferences.hideRecentPreview
             prefs[periods] = profile.periods.mapTo(mutableSetOf()) { period ->
                 val first = period.start.toEpochDay().toString()
                 period.end?.let { first + ":" + it.toEpochDay() } ?: first

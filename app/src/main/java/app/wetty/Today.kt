@@ -1,7 +1,6 @@
 package app.wetty
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -10,7 +9,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.TextButton
@@ -45,11 +43,9 @@ internal fun Today(
     saving: Boolean,
     onSelectDate: (LocalDate) -> Unit,
     onMark: (LocalDate) -> Unit,
-    onEdit: () -> Unit,
-    onDelete: () -> Unit
+    onSettings: () -> Unit
 ) {
     var showCalendar by remember { mutableStateOf(false) }
-    var showSettings by remember { mutableStateOf(false) }
     val lastStart = profile.lastStart
     val starts = remember(profile.periods) { profile.periods.mapTo(mutableSetOf()) { it.start } }
 
@@ -65,7 +61,7 @@ internal fun Today(
             Box(Modifier.weight(1f).semantics { heading() }) {
                 Label(profile.name?.let { "Привет, $it!" } ?: "Привет!", 30)
             }
-            IconButton(onClick = { showSettings = true }, enabled = !saving) {
+            IconButton(onClick = onSettings, enabled = !saving) {
                 Icon(painterResource(R.drawable.ic_settings), "Настройки", tint = Plum,
                     modifier = Modifier.size(26.dp))
             }
@@ -87,7 +83,7 @@ internal fun Today(
         }
 
         Spacer(Modifier.height(16.dp))
-        CycleCircle(profile.dayOn(selected), recorded = lastStart != null)
+        CycleCircle(profile.dayOn(selected), recorded = lastStart != null, animateWetty = profile.preferences.animateWetty)
         Spacer(Modifier.height(12.dp))
         Label(selected.format(fullDate), 17, true)
         Spacer(Modifier.height(18.dp))
@@ -124,19 +120,6 @@ internal fun Today(
                 TextButton(onClick = { showCalendar = false }) { Label("Закрыть", 15) }
             }
         }
-    }
-    if (showSettings) {
-        AlertDialog(
-            onDismissRequest = { showSettings = false },
-            title = { Label("Настройки", 22, true) },
-            text = {
-                Column {
-                    TextButton(onClick = { showSettings = false; onEdit() }) { Label("Изменить данные") }
-                    TextButton(onClick = { showSettings = false; onDelete() }) { Label("Удалить профиль") }
-                }
-            },
-            confirmButton = { TextButton(onClick = { showSettings = false }) { Label("Закрыть", 15) } }
-        )
     }
 }
 
@@ -194,7 +177,7 @@ private fun TodayWeek(
 }
 
 @Composable
-private fun CycleCircle(day: Long?, recorded: Boolean) {
+private fun CycleCircle(day: Long?, recorded: Boolean, animateWetty: Boolean) {
     BoxWithConstraints(Modifier.widthIn(max = 390.dp).fillMaxWidth(.94f)) {
         val diameter = maxWidth
         Column(
@@ -239,10 +222,7 @@ private fun CycleCircle(day: Long?, recorded: Boolean) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    Image(
-                        painterResource(R.drawable.wetty_today), null,
-                        Modifier.size(diameter * .60f)
-                    )
+                    WettyPortrait(animateWetty, Modifier.size(diameter * .60f))
                     if (day != null) {
                         Label("День цикла", 18, true)
                         Label(day.toString(), 44, true, Berry)

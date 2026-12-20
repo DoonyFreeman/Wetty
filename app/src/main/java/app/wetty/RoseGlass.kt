@@ -15,15 +15,15 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.IntSize
 
 // This is also the texture sampled by the glass. Coordinates are relative to the app root.
-private fun roseBackdrop(width: Float, height: Float) = LinearGradient(
+private fun roseBackdrop(width: Float, height: Float, palette: WettyPalette) = LinearGradient(
     0f, 0f, width, height,
-    intArrayOf(0xFFF9DCE8.toInt(), Rose.toArgb(), 0xFFFFEDF0.toInt(), 0xFFF8DAED.toInt()),
+    palette.backdrop.map { it.toArgb() }.toIntArray(),
     floatArrayOf(0f, .32f, .63f, 1f),
     Shader.TileMode.CLAMP
 )
 
-internal fun Modifier.roseBackdrop() = drawWithCache {
-    val paint = Paint().apply { shader = roseBackdrop(size.width, size.height) }
+internal fun Modifier.roseBackdrop(palette: WettyPalette) = drawWithCache {
+    val paint = Paint().apply { shader = roseBackdrop(size.width, size.height, palette) }
     onDrawBehind {
         drawIntoCanvas { it.nativeCanvas.drawRect(0f, 0f, size.width, size.height, paint) }
     }
@@ -33,11 +33,12 @@ internal fun Modifier.roseBackdrop() = drawWithCache {
 internal class RoseGlass(
     private val width: Float,
     private val height: Float,
-    rootSize: IntSize
+    rootSize: IntSize,
+    palette: WettyPalette
 ) {
     private val material = RuntimeShader(ROSE_GLASS).apply {
         setFloatUniform("bounds", width, height)
-        setInputShader("backdrop", roseBackdrop(rootSize.width.toFloat(), rootSize.height.toFloat()))
+        setInputShader("backdrop", roseBackdrop(rootSize.width.toFloat(), rootSize.height.toFloat(), palette))
     }
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = material }
 

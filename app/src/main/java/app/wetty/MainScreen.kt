@@ -23,7 +23,8 @@ internal fun MainScreen(
     saving: Boolean,
     error: Boolean,
     onPeriodChange: (Period?, Period?, () -> Unit, () -> Unit) -> Unit,
-    onEdit: () -> Unit,
+    onSaveName: (String, () -> Unit) -> Unit,
+    onPreferences: (WettyPreferences) -> Unit,
     onDelete: () -> Unit
 ) {
     var tab by rememberSaveable { mutableStateOf(MainTab.Today) }
@@ -36,6 +37,7 @@ internal fun MainScreen(
     val diaryDate = diaryEpoch?.let(LocalDate::ofEpochDay)
     var editorEpoch by rememberSaveable { mutableStateOf<Long?>(null) }
     var addingPeriod by rememberSaveable { mutableStateOf(false) }
+    var settings by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
     val selected = selectedEpoch?.let(LocalDate::ofEpochDay)?.coerceAtMost(today) ?: today
     val lastStart = profile.lastStart
     val starts = remember(profile.periods) { profile.periods.mapTo(mutableSetOf()) { it.start } }
@@ -55,8 +57,16 @@ internal fun MainScreen(
         diaryEpoch = date.toEpochDay()
     }
 
-    BackHandler(enabled = !saving && diaryDate == null && (adding || tab != MainTab.Today)) {
-        if (adding) adding = false else tab = MainTab.Today
+    fun backFromSettings() {
+        settings = if (settings == SettingsPage.Groups) null else SettingsPage.Groups
+    }
+
+    BackHandler(enabled = !saving && diaryDate == null && (adding || settings != null || tab != MainTab.Today)) {
+        when {
+            adding -> adding = false
+            settings != null -> backFromSettings()
+            else -> tab = MainTab.Today
+        }
     }
 
     Column(
@@ -82,12 +92,29 @@ internal fun MainScreen(
                         if (adding) Modifier.blur(2.dp).clearAndSetSemantics { hideFromAccessibility() } else Modifier
                     )
                 ) {
-                    tabState.SaveableStateProvider(tab.name) {
+                    val settingsPage = settings
+                    if (settingsPage != null) {
+                        tabState.SaveableStateProvider(settingsPage) {
+                            SettingsScreen(
+                                settingsPage, profile, enabled = !saving && !adding,
+                                back = ::backFromSettings,
+                                open = {
+                                    if (it == SettingsPage.Name) tabState.removeState(it)
+                                    settings = it
+                                },
+                                saveName = { name -> onSaveName(name) { settings = SettingsPage.Groups } },
+                                setPreferences = onPreferences,
+                                editPeriod = { editPeriod(lastStart ?: today) },
+                                openHistory = { settings = null; tab = MainTab.Analytics },
+                                deleteProfile = onDelete
+                            )
+                        }
+                    } else tabState.SaveableStateProvider(tab.name) {
                         when (tab) {
                             MainTab.Today -> Today(
                                 profile, today, selected, saving,
                                 onSelectDate = ::selectDate,
-                                onMark = ::editPeriod, onEdit = onEdit, onDelete = onDelete
+                                onMark = ::editPeriod, onSettings = { settings = SettingsPage.Groups }
                             )
                             MainTab.Calendar -> MainTabPage(tab.label) {
                                 DateGrid(today, selected, enabled = !saving, modifier = Modifier.fillMaxWidth(), markedStarts = starts, select = ::selectDate)
@@ -145,6 +172,7 @@ internal fun MainScreen(
             onSelect = {
                 diaryEpoch = null
                 adding = false
+                settings = null
                 tab = it
             },
             onAdd = {

@@ -31,10 +31,12 @@ fun Label(value: String, size: Int = 17, bold: Boolean = false, color: Color = P
     }, fontSize = size.sp, lineHeight = (size * 1.24f).sp, color = color, textAlign = TextAlign.Center)
 }
 
+@Composable
 fun Modifier.glass() = clip(RoundedCornerShape(30.dp))
-    .background(Brush.verticalGradient(listOf(Color.White.copy(.8f), Color(0xFFFFDCE9), Color.White.copy(.5f))))
+    .background(Brush.verticalGradient(listOf(Color.White.copy(.8f), LocalWettyPalette.current.glassTint, Color.White.copy(.5f))))
     .border(1.5.dp, Color.White, RoundedCornerShape(30.dp))
 
+@Composable
 internal fun Modifier.roseFramedGlass(): Modifier = shadow(
     7.dp, RoundedCornerShape(30.dp), spotColor = Berry.copy(alpha = .26f)
 ).glass().border(

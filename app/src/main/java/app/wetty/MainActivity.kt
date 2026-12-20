@@ -1,5 +1,6 @@
 package app.wetty
 
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -28,15 +29,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(false)
         val store = shared ?: ProfileStore(applicationContext).also { shared = it }
-        setContent {
-            MaterialTheme(colorScheme = lightColorScheme(primary = Berry, onSurface = Plum, surface = Rose)) {
-                Box(Modifier.fillMaxSize().roseBackdrop().safeDrawingPadding().imePadding(),
-                    contentAlignment = Alignment.Center) {
-                    Setup(store)
-                }
-            }
-        }
+        setContent { WettyApp(store, this) }
     }
 }
 
@@ -45,9 +40,30 @@ private val onboardingButton = Modifier.fillMaxWidth().padding(horizontal = 26.d
 internal val fullDate = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.forLanguageTag("ru"))
 
 @Composable
-private fun Setup(store: ProfileStore) {
+private fun WettyApp(store: ProfileStore, activity: MainActivity) {
+    var profile by remember { mutableStateOf<Profile?>(null) }
+    val palette = profile?.preferences?.palette ?: WettyPalette.Rose
+    val showPreview = profile?.preferences?.hideRecentPreview == false
+    LaunchedEffect(activity, showPreview) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            activity.setRecentsScreenshotEnabled(showPreview)
+        }
+    }
+    CompositionLocalProvider(LocalWettyPalette provides palette) {
+        MaterialTheme(colorScheme = lightColorScheme(primary = Berry, onSurface = Plum, surface = palette.backdrop[1])) {
+            Box(
+                Modifier.fillMaxSize().roseBackdrop(palette).safeDrawingPadding().imePadding(),
+                contentAlignment = Alignment.Center
+            ) {
+                Setup(store, profile, onProfileChange = { profile = it })
+            }
+        }
+    }
+}
+
+@Composable
+private fun Setup(store: ProfileStore, saved: Profile?, onProfileChange: (Profile?) -> Unit) {
     var step by remember { mutableStateOf(Step.Loading) }
-    var saved by remember { mutableStateOf<Profile?>(null) }
     var name by remember { mutableStateOf("") }
     var start by remember { mutableStateOf<LocalDate?>(null) }
     var error by remember { mutableStateOf(false) }
@@ -66,7 +82,7 @@ private fun Setup(store: ProfileStore) {
     }
 
     fun showProfile(profile: Profile?) {
-        saved = profile
+        onProfileChange(profile)
         name = profile?.name.orEmpty()
         start = profile?.lastStart
         step = if (profile == null) Step.Welcome else Step.Today
@@ -98,7 +114,7 @@ private fun Setup(store: ProfileStore) {
     if (confirm) {
         AlertDialog(onDismissRequest = { confirm = false },
             title = { Label("Удалить профиль?", 22, true) },
-            text = { Label("Имя, даты и записи дневника будут удалены с этого устройства.") },
+            text = { Label("Имя, даты, дневник, закладки и настройки будут удалены с этого устройства.") },
             confirmButton = { TextButton({ confirm = false; persist { null } }) { Label("Удалить", bold = true) } },
             dismissButton = { TextButton({ confirm = false }) { Label("Отмена") } })
     }
@@ -119,16 +135,8 @@ private fun Setup(store: ProfileStore) {
                 onNameChange = { if (it.length <= 48) name = it },
                 onBack = { if (acceptsPrimaryAction()) back() },
                 onContinue = {
-                    if (acceptsPrimaryAction() && !saving) {
-                        if (saved == null) step = Step.Date else {
-                            val newName = name.trim().ifEmpty { null }
-                            persist { current -> current?.copy(name = newName) ?: throw IOException("Profile is unavailable") }
-                        }
-                    }
-                },
-                editing = saved != null,
-                saving = saving,
-                error = error
+                    if (acceptsPrimaryAction() && !saving) step = Step.Date
+                }
             )
             return@AnimatedContent
         }
@@ -169,10 +177,19 @@ private fun Setup(store: ProfileStore) {
                             }
                         }
                     },
-                    onEdit = {
-                        if (acceptsPrimaryAction() && !saving) {
-                            error = false
-                            step = Step.Name
+                    onSaveName = { rawName, onSuccess ->
+                        if (acceptsPrimaryAction()) {
+                            val newName = rawName.trim().ifEmpty { null }
+                            persist(onSuccess = onSuccess) { current ->
+                                current?.copy(name = newName) ?: throw IOException("Profile is unavailable")
+                            }
+                        }
+                    },
+                    onPreferences = { preferences ->
+                        if (acceptsPrimaryAction()) {
+                            persist { current ->
+                                current?.copy(preferences = preferences) ?: throw IOException("Profile is unavailable")
+                            }
                         }
                     },
                     onDelete = { if (acceptsPrimaryAction() && !saving) confirm = true }

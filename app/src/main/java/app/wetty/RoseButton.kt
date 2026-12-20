@@ -136,7 +136,7 @@ internal fun RoseControl(
             .then(gestureLight)
             .clickable(interactionSource = interaction, indication = null, role = Role.Button,
                 enabled = enabled, onClick = onClick)
-            .roseSurface(enabled, { pressure.value }, { focused.value }, { touch.value },
+            .roseSurface(enabled, LocalWettyPalette.current, { pressure.value }, { focused.value }, { touch.value },
                 { origin.value }, { rootSize.value })
             .widthIn(min = 48.dp).heightIn(min = 48.dp),
         contentAlignment = Alignment.Center
@@ -149,6 +149,7 @@ internal fun RoseControl(
 
 private fun Modifier.roseSurface(
     enabled: Boolean,
+    palette: WettyPalette,
     pressure: () -> Float,
     focused: () -> Boolean,
     touch: () -> Offset,
@@ -160,7 +161,7 @@ private fun Modifier.roseSurface(
     val backdropSize = rootSize()
     val glass = if (enabled && w >= h && h > 0f && backdropSize != IntSize.Zero &&
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        RoseGlass(w, h, backdropSize)
+        RoseGlass(w, h, backdropSize, palette)
     } else null
     val radius = h / 2f
     val corners = CornerRadius(radius)
