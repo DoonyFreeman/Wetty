@@ -5,6 +5,27 @@ import org.junit.Test
 import java.time.LocalDate
 
 class CyclesTest {
+    @Test fun recordedPeriodIsClippedAtWeekAndMonthBoundaries() {
+        val start = LocalDate.of(2026, 12, 27)
+        val end = LocalDate.of(2027, 1, 2)
+        val period = Period(start, end)
+
+        assertEquals(start..start, period.recordedDaysWithin(start.minusDays(6), start))
+        val decemberEnd = LocalDate.of(2026, 12, 31)
+        val januaryStart = LocalDate.of(2027, 1, 1)
+        assertEquals(start.plusDays(1)..decemberEnd, period.recordedDaysWithin(start.plusDays(1), decemberEnd))
+        assertEquals(januaryStart..end, period.recordedDaysWithin(januaryStart, end.plusDays(1)))
+        assertNull(period.recordedDaysWithin(end.plusDays(1), end.plusDays(7)))
+    }
+
+    @Test fun missingEndMarksOnlyTheStart() {
+        val leapDay = LocalDate.of(2024, 2, 29)
+        val period = Period(leapDay)
+
+        assertEquals(leapDay..leapDay, period.recordedDaysWithin(leapDay.minusDays(2), leapDay.plusDays(2)))
+        assertNull(period.recordedDaysWithin(leapDay.plusDays(1), leapDay.plusDays(2)))
+    }
+
     private val today = LocalDate.of(2026, 12, 19)
 
     @Test fun lengthsUseAdjacentStartsIncludingCyclesWithinTheSameMonth() {

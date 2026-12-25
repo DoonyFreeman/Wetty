@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
@@ -18,7 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
@@ -27,6 +28,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 class MainActivity : ComponentActivity() {
+    private val draft by viewModels<OnboardingViewModel>()
     internal var openReminderDiary by mutableStateOf(false)
         private set
 
@@ -52,16 +54,15 @@ class MainActivity : ComponentActivity() {
         readReminder(intent)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(false)
         val store = ProfileStore.get(this)
-        setContent { WettyApp(store, this) }
+        setContent { WettyApp(store, this, draft) }
     }
 }
 
-private enum class Step { Loading, Welcome, Name, Date, Today }
 private val onboardingButton = Modifier.fillMaxWidth().padding(horizontal = 26.dp)
 internal val fullDate = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.forLanguageTag("ru"))
 
 @Composable
-private fun WettyApp(store: ProfileStore, activity: MainActivity) {
+private fun WettyApp(store: ProfileStore, activity: MainActivity, draft: OnboardingViewModel) {
     var profile by remember { mutableStateOf<Profile?>(null) }
     val palette = profile?.preferences?.palette ?: WettyPalette.Rose
     val showPreview = profile?.preferences?.hideRecentPreview == false
@@ -76,19 +77,23 @@ private fun WettyApp(store: ProfileStore, activity: MainActivity) {
                 Modifier.fillMaxSize().roseBackdrop(palette).safeDrawingPadding().imePadding(),
                 contentAlignment = Alignment.Center
             ) {
-                Setup(store, profile, onProfileChange = { profile = it })
+                Setup(store, profile, draft, onProfileChange = { profile = it })
             }
         }
     }
 }
 
 @Composable
-private fun Setup(store: ProfileStore, saved: Profile?, onProfileChange: (Profile?) -> Unit) {
-    var step by remember { mutableStateOf(Step.Loading) }
-    var name by remember { mutableStateOf("") }
-    var start by remember { mutableStateOf<LocalDate?>(null) }
+private fun Setup(
+    store: ProfileStore,
+    saved: Profile?,
+    draft: OnboardingViewModel,
+    onProfileChange: (Profile?) -> Unit
+) {
+    var loaded by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf(false) }
-    var saving by remember { mutableStateOf(false) }
+    var updatingProfile by remember { mutableStateOf(false) }
+    val saving = updatingProfile || draft.saving
     var retry by remember { mutableIntStateOf(0) }
     var confirm by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -112,42 +117,51 @@ private fun Setup(store: ProfileStore, saved: Profile?, onProfileChange: (Profil
         onDispose { lifecycle.lifecycle.removeObserver(observer) }
     }
 
-    fun showProfile(profile: Profile?) {
-        onProfileChange(profile)
-        name = profile?.name.orEmpty()
-        start = profile?.lastStart
-        step = if (profile == null) Step.Welcome else Step.Today
+    fun currentStep() = when {
+        !loaded -> Step.Loading
+        saved != null -> Step.Today
+        else -> draft.step
     }
 
     LaunchedEffect(retry) {
         error = false
-        try { showProfile(store.profile.first()) } catch (_: IOException) { error = true }
+        try {
+            store.profile.distinctUntilChanged().collect { profile ->
+                if (profile != null) draft.reset()
+                onProfileChange(profile)
+                loaded = true
+            }
+        } catch (_: IOException) {
+            loaded = false
+            error = true
+        }
     }
     fun persist(onFailure: (() -> Unit)? = null, onSuccess: () -> Unit = {}, transform: (Profile?) -> Profile?) {
-        if (saving) return
-        saving = true
+        if (updatingProfile || draft.saving) return
+        updatingProfile = true
         error = false
         scope.launch {
             try {
-                val updated = withContext(NonCancellable) {
+                withContext(NonCancellable) {
                     val profile = store.update(transform)
                     if (saved?.preferences?.diaryReminder != profile?.preferences?.diaryReminder ||
                         saved?.preferences?.reminderMinute != profile?.preferences?.reminderMinute
                     ) syncReminders(reset = true)
-                    profile
                 }
-                showProfile(updated)
                 onSuccess()
             } catch (_: IOException) {
                 if (onFailure == null) error = true else onFailure()
-            } finally { saving = false }
+            } finally { updatingProfile = false }
         }
     }
     fun back() {
-        if (saving) return
-        error = false
-        if (step == Step.Date) step = Step.Name else showProfile(saved)
+        if (updatingProfile || draft.saving) return
+        if (currentStep() == Step.Date) {
+            draft.error = false
+            draft.step = Step.Name
+        } else draft.reset()
     }
+    val step = currentStep()
     BackHandler(step == Step.Name || step == Step.Date || saving) { back() }
     if (confirm) {
         AlertDialog(onDismissRequest = { confirm = false },
@@ -162,18 +176,18 @@ private fun Setup(store: ProfileStore, saved: Profile?, onProfileChange: (Profil
         (fadeIn(tween(130, delayMillis = 130)) + slideInVertically(tween(160, delayMillis = 130)) { it / 28 })
             .togetherWith(fadeOut(tween(110, delayMillis = 72)))
     }) { page ->
-        fun acceptsPrimaryAction() = step == page && onboarding.currentState == page
+        fun acceptsPrimaryAction() = currentStep() == page && onboarding.currentState == page
         if (page == Step.Welcome) {
-            Welcome(playing = step == Step.Welcome) { if (acceptsPrimaryAction()) step = Step.Name }
+            Welcome(playing = step == Step.Welcome) { if (acceptsPrimaryAction()) draft.step = Step.Name }
             return@AnimatedContent
         }
         if (page == Step.Name) {
             NameStep(
-                name = name,
-                onNameChange = { if (it.length <= 48) name = it },
+                name = draft.name,
+                onNameChange = { if (it.length <= 48) draft.name = it },
                 onBack = { if (acceptsPrimaryAction()) back() },
                 onContinue = {
-                    if (acceptsPrimaryAction() && !saving) step = Step.Date
+                    if (acceptsPrimaryAction() && !saving) draft.step = Step.Date
                 }
             )
             return@AnimatedContent
@@ -181,17 +195,17 @@ private fun Setup(store: ProfileStore, saved: Profile?, onProfileChange: (Profil
         if (page == Step.Date) {
             DateStep(
                 today = today,
-                start = start,
+                start = draft.start,
                 saving = saving,
-                error = error,
-                onSelect = { if (acceptsPrimaryAction() && !saving) start = it },
+                error = draft.error,
+                onSelect = { if (acceptsPrimaryAction() && !draft.saving) draft.start = it },
                 onBack = { if (acceptsPrimaryAction()) back() },
                 onContinue = {
                     if (acceptsPrimaryAction()) {
                         val currentDate = LocalDate.now()
-                        val profile = profileFrom(name, start, currentDate)
+                        val profile = profileFrom(draft.name, draft.start, currentDate)
                         if (profile != null) {
-                            persist { current -> current ?: profile }
+                            draft.complete(store, profile)
                         } else today = currentDate
                     }
                 }

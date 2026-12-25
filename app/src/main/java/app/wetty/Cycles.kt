@@ -7,6 +7,11 @@ data class Period(val start: LocalDate, val end: LocalDate? = null) {
     val bleedingDays: Long? get() = end?.let { ChronoUnit.DAYS.between(start, it) + 1 }
 }
 
+internal fun Period.recordedDaysWithin(first: LocalDate, last: LocalDate): ClosedRange<LocalDate>? {
+    val visible = maxOf(start, first)..minOf(end ?: start, last)
+    return visible.takeUnless { it.isEmpty() }
+}
+
 internal data class CompletedCycle(val period: Period, val days: Long)
 
 internal enum class AnalyticsRange(val title: String, val months: Long?) {

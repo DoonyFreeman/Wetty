@@ -234,10 +234,7 @@ internal fun DiaryScreen(
 
 @Composable
 private fun DiarySummary(entry: DayEntry) {
-    val badges = entry[DiaryCategory.Mood] + entry[DiaryCategory.Symptoms] +
-        entry[DiaryCategory.Intimacy] + listOf(
-            DiaryCategory.Medication, DiaryCategory.Metrics, DiaryCategory.Note
-        ).filter { entry[it].isNotEmpty() }.map { it.title }
+    val badges = entry.summaryBadges
     Box(Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().padding(top = 14.dp).glass().padding(16.dp)) {
             Label("Мои отметки", 21, true)
@@ -245,19 +242,24 @@ private fun DiarySummary(entry: DayEntry) {
             if (badges.isEmpty()) {
                 Label("За этот день пока нет отметок", 15)
             } else {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    badges.forEach { name ->
-                        Box(Modifier.background(Color(0xFFF8BDD6), Capsule).padding(horizontal = 10.dp, vertical = 5.dp)) {
-                            Label(name, 14, true)
-                        }
-                    }
-                }
+                DiaryBadges(badges)
             }
         }
         Image(
             painterResource(R.drawable.wetty_peek), null,
             Modifier.align(Alignment.TopEnd).padding(end = 16.dp).size(width = 64.dp, height = 48.dp)
         )
+    }
+}
+
+@Composable
+internal fun DiaryBadges(badges: List<String>) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        badges.forEach { name ->
+            Box(Modifier.background(Color(0xFFF8BDD6), Capsule).padding(horizontal = 10.dp, vertical = 5.dp)) {
+                Label(name, 14, true)
+            }
+        }
     }
 }
 

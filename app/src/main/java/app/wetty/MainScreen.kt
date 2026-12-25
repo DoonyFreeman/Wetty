@@ -2,9 +2,6 @@ package app.wetty
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -42,7 +39,6 @@ internal fun MainScreen(
     var settings by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
     val selected = selectedEpoch?.let(LocalDate::ofEpochDay)?.coerceAtMost(today) ?: today
     val lastStart = profile.lastStart
-    val starts = remember(profile.periods) { profile.periods.mapTo(mutableSetOf()) { it.start } }
 
     fun editPeriod(date: LocalDate) {
         addingPeriod = false
@@ -127,31 +123,11 @@ internal fun MainScreen(
                                 onSelectDate = ::selectDate,
                                 onMark = ::editPeriod, onSettings = { settings = SettingsPage.Groups }
                             )
-                            MainTab.Calendar -> MainTabPage(tab.label) {
-                                DateGrid(today, selected, enabled = !saving, modifier = Modifier.fillMaxWidth(), markedStarts = starts, select = ::selectDate)
-                                Column(
-                                    Modifier.fillMaxWidth().padding(top = 16.dp).glass().padding(16.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    Label(selected.format(fullDate), 21, true)
-                                    Spacer(Modifier.height(6.dp))
-                                    val day = profile.dayOn(selected)
-                                    Label(when {
-                                        selected in starts -> "Начало месячных"
-                                        day != null -> "День цикла · " + day
-                                        lastStart != null -> "До отмеченного начала"
-                                        else -> "Дата начала не указана"
-                                    }, 16)
-                                    if (selected in starts) {
-                                        TextButton(onClick = { editPeriod(selected) }, enabled = !saving) {
-                                            Label("Изменить даты", 15, true, Berry)
-                                        }
-                                    }
-                                    TextButton(onClick = { openDiary(null) }, enabled = !saving) {
-                                        Label("Открыть дневник", 15, true, Berry)
-                                    }
-                                }
-                            }
+                            MainTab.Calendar -> CalendarScreen(
+                                store, profile, today, selected, enabled = !saving && !adding,
+                                onSelectDate = ::selectDate, onEditPeriod = ::editPeriod,
+                                onOpenDiary = { openDiary(null) }
+                            )
                             MainTab.Analytics -> AnalyticsScreen(
                                 profile.periods, today, saving, edit = ::editPeriod,
                                 add = { addingPeriod = true; editorEpoch = today.toEpochDay() }
@@ -202,18 +178,5 @@ internal fun MainScreen(
                 onSave = onPeriodChange
             )
         }
-    }
-}
-
-@Composable
-private fun MainTabPage(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Box(Modifier.align(Alignment.Start).padding(bottom = 16.dp).semantics { heading() }) {
-            Label(title, 30)
-        }
-        content()
     }
 }

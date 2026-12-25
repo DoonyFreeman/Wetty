@@ -16,6 +16,7 @@ import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
 import java.time.LocalDate
+import java.time.YearMonth
 
 class ProfileStore(context: Context) {
     companion object {
@@ -145,6 +146,23 @@ class ProfileStore(context: Context) {
             })
         } catch (_: JSONException) {
             throw IOException("Could not read the diary entry")
+        }
+    }
+
+    internal suspend fun calendarIntimacyDates(month: YearMonth, through: LocalDate): Set<LocalDate> {
+        val lastDate = minOf(month.atEndOfMonth(), through)
+        if (lastDate < month.atDay(1)) return emptySet()
+        val prefs = store.data.first()
+        return try {
+            buildSet {
+                for (day in 1..lastDate.dayOfMonth) {
+                    val date = month.atDay(day)
+                    val raw = prefs[diaryKey(date)] ?: continue
+                    if (JSONObject(raw).readMarks(DiaryCategory.Intimacy).isNotEmpty()) add(date)
+                }
+            }
+        } catch (_: JSONException) {
+            throw IOException("Could not read the calendar marks")
         }
     }
 

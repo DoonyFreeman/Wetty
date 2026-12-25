@@ -71,9 +71,10 @@ private fun WelcomeAnimation(modifier: Modifier) {
         modifier = modifier
     )
     DisposableEffect(animation, lifecycle) {
+        var visible = true
         val callback = object : Animatable2.AnimationCallback() {
             override fun onAnimationEnd(drawable: Drawable) {
-                finished = true
+                if (visible) finished = true
             }
         }
         animation.repeatCount = 0
@@ -92,8 +93,10 @@ private fun WelcomeAnimation(modifier: Modifier) {
         }
         lifecycle.addObserver(observer)
         onDispose {
+            visible = false
             lifecycle.removeObserver(observer)
-            animation.unregisterAnimationCallback(callback)
+            // Android can already have posted a callback that reads the drawable's callback list.
+            // Keep the callback with this disposable drawable until it is collected.
             animation.stop()
         }
     }

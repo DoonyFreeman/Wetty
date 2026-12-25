@@ -16,11 +16,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 import java.time.YearMonth
@@ -50,11 +54,33 @@ internal fun DateGrid(
     initialDate: LocalDate = chosen ?: today,
     select: (LocalDate) -> Unit
 ) {
-    val latestMonth = YearMonth.from(today)
     var viewedMonth by rememberSaveable { mutableStateOf(YearMonth.from(initialDate)) }
-    val month = minOf(viewedMonth, latestMonth)
+    DateMonthGrid(
+        today, chosen, minOf(viewedMonth, YearMonth.from(today)), enabled, modifier,
+        markedStarts = markedStarts, onMonthChange = { viewedMonth = it }, select = select
+    )
+}
+
+@Composable
+internal fun DateMonthGrid(
+    today: LocalDate,
+    chosen: LocalDate?,
+    month: YearMonth,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    periods: List<Period> = emptyList(),
+    markedStarts: Set<LocalDate> = emptySet(),
+    intimacyDates: Set<LocalDate> = emptySet(),
+    onMonthChange: (YearMonth) -> Unit,
+    select: (LocalDate) -> Unit
+) {
+    val latestMonth = YearMonth.from(today)
     val first = month.atDay(1)
+    val last = minOf(month.atEndOfMonth(), today)
     val offset = first.dayOfWeek.value - 1
+    val monthPeriods = remember(periods, first, last) {
+        periods.filter { it.recordedDaysWithin(first, last) != null }
+    }
     val cardShape = RoundedCornerShape(30.dp)
     Column(
         modifier.shadow(8.dp, cardShape, spotColor = Berry.copy(alpha = .33f))
@@ -66,12 +92,12 @@ internal fun DateGrid(
             Modifier.fillMaxWidth().padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            MonthArrow("Предыдущий месяц", previous = true, enabled = enabled) { viewedMonth = month.minusMonths(1) }
+            MonthArrow("Предыдущий месяц", previous = true, enabled = enabled) { onMonthChange(month.minusMonths(1)) }
             Box(Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }, contentAlignment = Alignment.Center) {
                 Label(month.format(monthFormat).replaceFirstChar { it.uppercase() }, 21, true)
             }
             MonthArrow("Следующий месяц", previous = false, enabled = enabled && month < latestMonth) {
-                viewedMonth = month.plusMonths(1)
+                onMonthChange(month.plusMonths(1))
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp)) {
@@ -83,15 +109,46 @@ internal fun DateGrid(
         }
         Column(Modifier.selectableGroup()) {
             repeat((offset + month.lengthOfMonth() + 6) / 7) { week ->
-                Row(Modifier.fillMaxWidth()) {
-                    repeat(7) { column ->
-                        val day = week * 7 + column - offset + 1
-                        val cell = Modifier.weight(1f).heightIn(min = 48.dp)
-                        if (day in 1..month.lengthOfMonth()) {
-                            val date = month.atDay(day)
-                            CalendarDay(date, today, date == chosen, date in markedStarts, enabled && date <= today, cell) { select(date) }
-                        } else {
-                            Spacer(cell)
+                val weekStart = first.plusDays((week * 7 - offset).toLong())
+                val weekFirst = maxOf(first, weekStart)
+                val weekLast = minOf(last, weekStart.plusDays(6))
+                val ranges = monthPeriods.mapNotNull { it.recordedDaysWithin(weekFirst, weekLast) }
+                Box(Modifier.fillMaxWidth()) {
+                    if (ranges.isNotEmpty()) {
+                        Canvas(Modifier.matchParentSize()) {
+                            val cellWidth = size.width / 7
+                            val inset = 2.dp.toPx()
+                            val height = minOf(34.dp.toPx(), size.height)
+                            for (range in ranges) {
+                                val start = (range.start.toEpochDay() - weekStart.toEpochDay()).toInt()
+                                val end = (range.endInclusive.toEpochDay() - weekStart.toEpochDay()).toInt()
+                                val left = if (layoutDirection == LayoutDirection.Ltr) start else 6 - end
+                                drawRoundRect(
+                                    Berry.copy(alpha = .21f),
+                                    topLeft = Offset(left * cellWidth + inset, (size.height - height) / 2),
+                                    size = Size(((end - start + 1) * cellWidth - 2 * inset).coerceAtLeast(0f), height),
+                                    cornerRadius = CornerRadius(height / 2)
+                                )
+                            }
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth()) {
+                        repeat(7) { column ->
+                            val day = week * 7 + column - offset + 1
+                            val cell = Modifier.weight(1f).heightIn(min = 48.dp)
+                            if (day in 1..month.lengthOfMonth()) {
+                                val date = month.atDay(day)
+                                CalendarDay(
+                                    date, today, date == chosen,
+                                    period = ranges.any { date in it },
+                                    startsPeriod = date in markedStarts || monthPeriods.any { it.start == date },
+                                    intimacy = date in intimacyDates,
+                                    enabled = enabled && date <= today,
+                                    modifier = cell
+                                ) { select(date) }
+                            } else {
+                                Spacer(cell)
+                            }
                         }
                     }
                 }
@@ -125,7 +182,9 @@ private fun CalendarDay(
     date: LocalDate,
     today: LocalDate,
     active: Boolean,
-    marked: Boolean,
+    period: Boolean,
+    startsPeriod: Boolean,
+    intimacy: Boolean,
     enabled: Boolean,
     modifier: Modifier,
     select: () -> Unit
@@ -137,7 +196,8 @@ private fun CalendarDay(
                 contentDescription = buildString {
                     if (date == today) append("Сегодня, ")
                     append(date.format(fullDate))
-                    if (marked) append(", начало месячных")
+                    if (startsPeriod) append(", начало месячных") else if (period) append(", месячные")
+                    if (intimacy) append(", есть отметка о близости")
                 }
             },
         contentAlignment = Alignment.Center
@@ -152,7 +212,7 @@ private fun CalendarDay(
                 scaleY = scaleX
             }.background(dayFill, dayShape).border(1.dp, dayRim, dayShape)
         )
-        if (marked) {
+        if (startsPeriod) {
             Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp)
                 .size(4.dp).background(if (active) Color.White else Berry, CircleShape))
         }
@@ -164,5 +224,11 @@ private fun CalendarDay(
                 else -> Plum
             }
         )
+        if (intimacy) {
+            Image(
+                painterResource(R.drawable.quick_intimacy), null,
+                Modifier.align(Alignment.BottomEnd).padding(end = 5.dp, bottom = 4.dp).size(12.dp)
+            )
+        }
     }
 }

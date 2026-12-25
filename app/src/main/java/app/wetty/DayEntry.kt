@@ -14,6 +14,11 @@ internal data class DayEntry(
 ) {
     operator fun get(category: DiaryCategory): List<String> = entries[category].orEmpty()
 
+    val summaryBadges: List<String>
+        get() = this[DiaryCategory.Mood] + this[DiaryCategory.Symptoms] + this[DiaryCategory.Intimacy] +
+            listOf(DiaryCategory.Medication, DiaryCategory.Metrics, DiaryCategory.Note)
+                .filter { this[it].isNotEmpty() }.map { it.title }
+
     fun with(category: DiaryCategory, values: List<String>): DayEntry =
         DayEntry(if (values.isEmpty()) entries - category else entries + (category to values))
 
