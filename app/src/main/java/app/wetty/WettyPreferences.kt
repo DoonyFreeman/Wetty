@@ -28,7 +28,8 @@ data class WettyPreferences(
     val animateWetty: Boolean = true,
     val hideRecentPreview: Boolean = false,
     val diaryReminder: Boolean = false,
-    val reminderMinute: Int = DEFAULT_REMINDER_MINUTE
+    val reminderMinute: Int = DEFAULT_REMINDER_MINUTE,
+    val calendarForecast: Boolean = false
 )
 
 internal val LocalWettyPalette = staticCompositionLocalOf { WettyPalette.Rose }

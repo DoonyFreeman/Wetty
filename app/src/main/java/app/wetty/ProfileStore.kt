@@ -41,6 +41,7 @@ class ProfileStore(context: Context) {
     private val animateWetty = booleanPreferencesKey("animate_wetty")
     private val hideRecentPreview = booleanPreferencesKey("hide_recent_preview")
 
+    private val calendarForecast = booleanPreferencesKey("calendar_forecast")
     private val diaryReminder = booleanPreferencesKey("diary_reminder")
     private val reminderMinute = intPreferencesKey("reminder_minute")
     private val lastReminderDay = longPreferencesKey("last_reminder_day")
@@ -63,7 +64,8 @@ class ProfileStore(context: Context) {
                 animateWetty = this[animateWetty] ?: true,
                 hideRecentPreview = this[hideRecentPreview] ?: false,
                 diaryReminder = this[diaryReminder] ?: false,
-                reminderMinute = readReminderMinute()
+                reminderMinute = readReminderMinute(),
+                calendarForecast = this[calendarForecast] ?: false
             )
         )
     }
@@ -80,6 +82,7 @@ class ProfileStore(context: Context) {
             prefs[palette] = profile.preferences.palette.name
             prefs[animateWetty] = profile.preferences.animateWetty
             prefs[hideRecentPreview] = profile.preferences.hideRecentPreview
+            prefs[calendarForecast] = profile.preferences.calendarForecast
             prefs[diaryReminder] = profile.preferences.diaryReminder
             prefs[reminderMinute] = profile.preferences.reminderMinute
             prefs[periods] = profile.periods.mapTo(mutableSetOf()) { period ->

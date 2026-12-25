@@ -30,6 +30,7 @@ internal fun MainScreen(
     val tabState = rememberSaveableStateHolder()
     var selectedEpoch by rememberSaveable { mutableStateOf<Long?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
+    var previewingFuture by remember { mutableStateOf(false) }
     var diaryEpoch by rememberSaveable { mutableStateOf<Long?>(null) }
     var diaryCategory by rememberSaveable { mutableStateOf<DiaryCategory?>(null) }
     var diaryLocked by remember { mutableStateOf(false) }
@@ -126,7 +127,8 @@ internal fun MainScreen(
                             MainTab.Calendar -> CalendarScreen(
                                 store, profile, today, selected, enabled = !saving && !adding,
                                 onSelectDate = ::selectDate, onEditPeriod = ::editPeriod,
-                                onOpenDiary = { openDiary(null) }
+                                onOpenDiary = { openDiary(null) },
+                                onPreviewingFuture = { previewingFuture = it }
                             )
                             MainTab.Analytics -> AnalyticsScreen(
                                 profile.periods, today, saving, edit = ::editPeriod,
@@ -156,6 +158,7 @@ internal fun MainScreen(
         }
         RoseBottomBar(
             selected = tab, adding = adding, enabled = !saving && !diaryLocked,
+            addEnabled = adding || !previewingFuture,
             onSelect = {
                 diaryEpoch = null
                 adding = false

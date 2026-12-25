@@ -56,6 +56,7 @@ internal fun RoseBottomBar(
     selected: MainTab,
     adding: Boolean,
     enabled: Boolean,
+    addEnabled: Boolean,
     onSelect: (MainTab) -> Unit,
     onAdd: () -> Unit
 ) {
@@ -97,7 +98,7 @@ internal fun RoseBottomBar(
                             Modifier.size(50.dp).semantics {
                                 contentDescription = if (adding) "Закрыть добавление" else "Добавить"
                             },
-                            enabled, onAdd
+                            enabled && addEnabled, onAdd
                         ) {
                             Canvas(Modifier.size(24.dp).graphicsLayer { rotationZ = rotation }) {
                                 val stroke = 3.dp.toPx()

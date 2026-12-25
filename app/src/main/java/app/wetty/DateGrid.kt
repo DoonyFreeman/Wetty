@@ -21,6 +21,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Fill
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
@@ -43,6 +47,29 @@ private val cardFill = Brush.verticalGradient(
 private val cardRim = Brush.linearGradient(
     0f to Color.White, .24f to Color(0xFFFBE6FF), .55f to Color(0xFFF7BDD8), 1f to Color.White
 )
+
+internal enum class CalendarBand(val height: Int, val color: Color) {
+    Recorded(34, Berry.copy(alpha = .21f)),
+    Predicted(40, Color(0xFFA93665)),
+    Fertile(38, Color(0xFFB4DEFA))
+}
+
+internal fun DrawScope.drawCalendarBand(band: CalendarBand, left: Float, width: Float) {
+    val dashed = band == CalendarBand.Predicted
+    val stroke = if (dashed) 1.dp.toPx() else 0f
+    val height = minOf(band.height.dp.toPx(), size.height) - 2 * stroke
+    if (height <= 0f || width <= 2 * stroke) return
+    drawRoundRect(
+        band.color,
+        topLeft = Offset(left + stroke, (size.height - height) / 2),
+        size = Size(width - 2 * stroke, height),
+        cornerRadius = CornerRadius(height / 2),
+        style = if (dashed) Stroke(
+            width = 2 * stroke,
+            pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))
+        ) else Fill
+    )
+}
 
 @Composable
 internal fun DateGrid(
@@ -71,10 +98,11 @@ internal fun DateMonthGrid(
     periods: List<Period> = emptyList(),
     markedStarts: Set<LocalDate> = emptySet(),
     intimacyDates: Set<LocalDate> = emptySet(),
+    forecast: CalendarForecast? = null,
     onMonthChange: (YearMonth) -> Unit,
     select: (LocalDate) -> Unit
 ) {
-    val latestMonth = YearMonth.from(today)
+    val latestMonth = YearMonth.from(forecast?.period?.endInclusive ?: today)
     val first = month.atDay(1)
     val last = minOf(month.atEndOfMonth(), today)
     val offset = first.dayOfWeek.value - 1
@@ -113,21 +141,26 @@ internal fun DateMonthGrid(
                 val weekFirst = maxOf(first, weekStart)
                 val weekLast = minOf(last, weekStart.plusDays(6))
                 val ranges = monthPeriods.mapNotNull { it.recordedDaysWithin(weekFirst, weekLast) }
+                val weekEnd = minOf(month.atEndOfMonth(), weekStart.plusDays(6))
+                val bands = buildList {
+                    forecast?.fertile?.let { add(CalendarBand.Fertile to it) }
+                    forecast?.period?.let { add(CalendarBand.Predicted to it) }
+                    ranges.forEach { add(CalendarBand.Recorded to it) }
+                }
                 Box(Modifier.fillMaxWidth()) {
-                    if (ranges.isNotEmpty()) {
+                    if (bands.isNotEmpty()) {
                         Canvas(Modifier.matchParentSize()) {
                             val cellWidth = size.width / 7
                             val inset = 2.dp.toPx()
-                            val height = minOf(34.dp.toPx(), size.height)
-                            for (range in ranges) {
-                                val start = (range.start.toEpochDay() - weekStart.toEpochDay()).toInt()
-                                val end = (range.endInclusive.toEpochDay() - weekStart.toEpochDay()).toInt()
+                            for ((band, range) in bands) {
+                                val firstDate = maxOf(weekFirst, range.start)
+                                val lastDate = minOf(weekEnd, range.endInclusive)
+                                if (firstDate > lastDate) continue
+                                val start = (firstDate.toEpochDay() - weekStart.toEpochDay()).toInt()
+                                val end = (lastDate.toEpochDay() - weekStart.toEpochDay()).toInt()
                                 val left = if (layoutDirection == LayoutDirection.Ltr) start else 6 - end
-                                drawRoundRect(
-                                    Berry.copy(alpha = .21f),
-                                    topLeft = Offset(left * cellWidth + inset, (size.height - height) / 2),
-                                    size = Size(((end - start + 1) * cellWidth - 2 * inset).coerceAtLeast(0f), height),
-                                    cornerRadius = CornerRadius(height / 2)
+                                drawCalendarBand(
+                                    band, left * cellWidth + inset, (end - start + 1) * cellWidth - 2 * inset
                                 )
                             }
                         }
@@ -138,12 +171,14 @@ internal fun DateMonthGrid(
                             val cell = Modifier.weight(1f).heightIn(min = 48.dp)
                             if (day in 1..month.lengthOfMonth()) {
                                 val date = month.atDay(day)
+                                val estimate = forecast?.estimateOn(date)
                                 CalendarDay(
                                     date, today, date == chosen,
                                     period = ranges.any { date in it },
                                     startsPeriod = date in markedStarts || monthPeriods.any { it.start == date },
                                     intimacy = date in intimacyDates,
-                                    enabled = enabled && date <= today,
+                                    estimate = estimate,
+                                    enabled = enabled && (date <= today || estimate != null),
                                     modifier = cell
                                 ) { select(date) }
                             } else {
@@ -185,6 +220,7 @@ private fun CalendarDay(
     period: Boolean,
     startsPeriod: Boolean,
     intimacy: Boolean,
+    estimate: CalendarEstimate?,
     enabled: Boolean,
     modifier: Modifier,
     select: () -> Unit
@@ -197,6 +233,7 @@ private fun CalendarDay(
                     if (date == today) append("Сегодня, ")
                     append(date.format(fullDate))
                     if (startsPeriod) append(", начало месячных") else if (period) append(", месячные")
+                    if (estimate != null) append(", ${estimate.title}")
                     if (intimacy) append(", есть отметка о близости")
                 }
             },
@@ -205,8 +242,10 @@ private fun CalendarDay(
         if (date == today && !active) {
             Box(Modifier.matchParentSize().padding(3.dp).border(1.dp, Berry, dayShape))
         }
+        val selection = if (estimate == null) Modifier.matchParentSize().padding(3.dp)
+        else Modifier.fillMaxWidth().padding(horizontal = 5.dp).height(32.dp)
         Box(
-            Modifier.matchParentSize().padding(3.dp).graphicsLayer {
+            selection.graphicsLayer {
                 alpha = highlight
                 scaleX = .88f + .12f * highlight
                 scaleY = scaleX
@@ -220,7 +259,7 @@ private fun CalendarDay(
             date.dayOfMonth.toString(), 17, true,
             when {
                 active -> Color.White
-                date > today -> Plum.copy(alpha = .32f)
+                date > today && estimate == null -> Plum.copy(alpha = .32f)
                 else -> Plum
             }
         )
