@@ -92,11 +92,11 @@ internal fun DateMonthGrid(
             Modifier.fillMaxWidth().padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            MonthArrow("Предыдущий месяц", previous = true, enabled = enabled) { onMonthChange(month.minusMonths(1)) }
+            CalendarArrow("Предыдущий месяц", previous = true, enabled = enabled) { onMonthChange(month.minusMonths(1)) }
             Box(Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }, contentAlignment = Alignment.Center) {
                 Label(month.format(monthFormat).replaceFirstChar { it.uppercase() }, 21, true)
             }
-            MonthArrow("Следующий месяц", previous = false, enabled = enabled && month < latestMonth) {
+            CalendarArrow("Следующий месяц", previous = false, enabled = enabled && month < latestMonth) {
                 onMonthChange(month.plusMonths(1))
             }
         }
@@ -158,7 +158,7 @@ internal fun DateMonthGrid(
 }
 
 @Composable
-private fun MonthArrow(label: String, previous: Boolean, enabled: Boolean, move: () -> Unit) {
+internal fun CalendarArrow(label: String, previous: Boolean, enabled: Boolean, move: () -> Unit) {
     IconButton(
         onClick = move,
         enabled = enabled,

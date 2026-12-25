@@ -166,6 +166,18 @@ class ProfileStore(context: Context) {
         }
     }
 
+    internal suspend fun calendarDiaryDates(year: Int, through: LocalDate): Set<LocalDate> {
+        val first = LocalDate.of(year, 1, 1)
+        val last = minOf(LocalDate.of(year, 12, 31), through)
+        val prefs = store.data.first()
+        return buildSet {
+            for (day in first.toEpochDay()..last.toEpochDay()) {
+                val date = LocalDate.ofEpochDay(day)
+                if (prefs[diaryKey(date)] != null) add(date)
+            }
+        }
+    }
+
     internal suspend fun saveDiary(date: LocalDate, entry: DayEntry) {
         val key = diaryKey(date)
         val json = JSONObject()

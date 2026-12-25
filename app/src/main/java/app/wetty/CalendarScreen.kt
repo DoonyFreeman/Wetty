@@ -36,6 +36,7 @@ internal fun CalendarScreen(
     var monthSelection by rememberSaveable { mutableLongStateOf(selectedDay) }
     val selectedMonth = YearMonth.from(selected)
     var viewedMonth by rememberSaveable { mutableStateOf(selectedMonth) }
+    var showYear by rememberSaveable { mutableStateOf(false) }
     val month = minOf(if (monthSelection == selectedDay) viewedMonth else selectedMonth, YearMonth.from(today))
     SideEffect {
         if (monthSelection != selectedDay) {
@@ -44,6 +45,45 @@ internal fun CalendarScreen(
         }
     }
 
+    Column(
+        Modifier.fillMaxSize().verticalScroll(key(showYear) { rememberScrollState() })
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(Modifier.padding(start = 8.dp).semantics { heading() }) { Label("Календарь", 30) }
+        RoseSegments(listOf("Месяц", "Год"), if (showYear) 1 else 0, enabled) { showYear = it == 1 }
+        if (showYear) {
+            CalendarYear(store, profile.periods, today, month, enabled) { target ->
+                viewedMonth = target
+                if (target != selectedMonth) {
+                    val date = if (target == YearMonth.from(today)) today else target.atDay(1)
+                    monthSelection = date.toEpochDay()
+                    onSelectDate(date)
+                }
+                showYear = false
+            }
+        } else {
+            CalendarMonth(
+                store, profile, today, selected, month, enabled,
+                onMonthChange = { viewedMonth = it }, onSelectDate, onEditPeriod, onOpenDiary
+            )
+        }
+    }
+}
+
+@Composable
+private fun CalendarMonth(
+    store: ProfileStore,
+    profile: Profile,
+    today: LocalDate,
+    selected: LocalDate,
+    month: YearMonth,
+    enabled: Boolean,
+    onMonthChange: (YearMonth) -> Unit,
+    onSelectDate: (LocalDate) -> Unit,
+    onEditPeriod: (LocalDate) -> Unit,
+    onOpenDiary: () -> Unit
+) {
     var monthRetry by remember { mutableIntStateOf(0) }
     var intimacyDates by remember(month, today, monthRetry) { mutableStateOf(emptySet<LocalDate>()) }
     var monthFailed by remember(month, today, monthRetry) { mutableStateOf(false) }
@@ -56,16 +96,12 @@ internal fun CalendarScreen(
     }
     val period = profile.periods.firstOrNull { it.recordedDaysWithin(selected, selected) != null }
 
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Box(Modifier.padding(start = 8.dp).semantics { heading() }) { Label("Календарь", 30) }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         DateMonthGrid(
             today, selected, month, enabled, Modifier.fillMaxWidth(),
             periods = profile.periods,
             intimacyDates = intimacyDates,
-            onMonthChange = { viewedMonth = it },
+            onMonthChange = onMonthChange,
             select = onSelectDate
         )
         FlowRow(
