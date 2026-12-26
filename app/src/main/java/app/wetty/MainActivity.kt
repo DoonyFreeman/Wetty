@@ -15,6 +15,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.*
@@ -29,6 +30,7 @@ import java.util.Locale
 
 class MainActivity : ComponentActivity() {
     private val draft by viewModels<OnboardingViewModel>()
+    private val transfer by viewModels<TransferViewModel>()
     internal var openReminderDiary by mutableStateOf(false)
         private set
 
@@ -54,7 +56,7 @@ class MainActivity : ComponentActivity() {
         readReminder(intent)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(false)
         val store = ProfileStore.get(this)
-        setContent { WettyApp(store, this, draft) }
+        setContent { WettyApp(store, this, draft, transfer) }
     }
 }
 
@@ -62,7 +64,7 @@ private val onboardingButton = Modifier.fillMaxWidth().padding(horizontal = 26.d
 internal val fullDate = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.forLanguageTag("ru"))
 
 @Composable
-private fun WettyApp(store: ProfileStore, activity: MainActivity, draft: OnboardingViewModel) {
+private fun WettyApp(store: ProfileStore, activity: MainActivity, draft: OnboardingViewModel, transfer: TransferViewModel) {
     var profile by remember { mutableStateOf<Profile?>(null) }
     val palette = profile?.preferences?.palette ?: WettyPalette.Rose
     val showPreview = profile?.preferences?.hideRecentPreview == false
@@ -77,7 +79,7 @@ private fun WettyApp(store: ProfileStore, activity: MainActivity, draft: Onboard
                 Modifier.fillMaxSize().roseBackdrop(palette).safeDrawingPadding().imePadding(),
                 contentAlignment = Alignment.Center
             ) {
-                Setup(store, profile, draft, onProfileChange = { profile = it })
+                Setup(store, profile, draft, transfer, onProfileChange = { profile = it })
             }
         }
     }
@@ -88,6 +90,7 @@ private fun Setup(
     store: ProfileStore,
     saved: Profile?,
     draft: OnboardingViewModel,
+    transfer: TransferViewModel,
     onProfileChange: (Profile?) -> Unit
 ) {
     var loaded by remember { mutableStateOf(false) }
@@ -96,6 +99,7 @@ private fun Setup(
     val saving = updatingProfile || draft.saving
     var retry by remember { mutableIntStateOf(0) }
     var confirm by remember { mutableStateOf(false) }
+    var showTransfer by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var today by remember { mutableStateOf(LocalDate.now()) }
     val lifecycle = androidx.activity.compose.LocalActivity.current as MainActivity
@@ -178,7 +182,11 @@ private fun Setup(
     }) { page ->
         fun acceptsPrimaryAction() = currentStep() == page && onboarding.currentState == page
         if (page == Step.Welcome) {
-            Welcome(playing = step == Step.Welcome) { if (acceptsPrimaryAction()) draft.step = Step.Name }
+            Welcome(
+                playing = step == Step.Welcome && !showTransfer,
+                onRestore = { if (acceptsPrimaryAction()) showTransfer = true },
+                onContinue = { if (acceptsPrimaryAction()) draft.step = Step.Name }
+            )
             return@AnimatedContent
         }
         if (page == Step.Name) {
@@ -245,7 +253,8 @@ private fun Setup(
                         }
                     },
                     onDelete = { if (acceptsPrimaryAction() && !saving) confirm = true },
-                    openReminderDiary = lifecycle.openReminderDiary && acceptsPrimaryAction() && !confirm,
+                    onTransfer = { if (acceptsPrimaryAction() && !saving) showTransfer = true },
+                    openReminderDiary = lifecycle.openReminderDiary && acceptsPrimaryAction() && !confirm && !showTransfer,
                     onReminderOpened = lifecycle::reminderOpened
                 )
             }
@@ -263,5 +272,8 @@ private fun Setup(
                 CircularProgressIndicator()
             }
         }
+    }
+    if (showTransfer) {
+        TransferDialog(store, transfer, saved != null) { showTransfer = false }
     }
 }

@@ -78,7 +78,8 @@ internal fun SettingsScreen(
     setPreferences: (WettyPreferences) -> Unit,
     editPeriod: () -> Unit,
     openHistory: () -> Unit,
-    deleteProfile: () -> Unit
+    deleteProfile: () -> Unit,
+    transfer: () -> Unit
 ) {
     val preferences = profile.preferences
     val notificationsAllowed = rememberNotificationsAllowed()
@@ -173,11 +174,11 @@ internal fun SettingsScreen(
                     }
                 }
                 SettingsPage.Transfer -> SettingsCard {
-                    EditorialText("Данные пока остаются на этом телефоне", 19, bold = true)
-                    EditorialText(
-                        "Перенос на новый телефон через зашифрованную копию появится в отдельном обновлении.",
-                        16
-                    )
+                    EditorialText("Зашифрованная копия", 19, bold = true)
+                    EditorialText("Сохрани файл на старом телефоне и открой его в Wetty на новом.", 16)
+                    TextButton(onClick = transfer, enabled = enabled) {
+                        Label("Создать или восстановить копию", 16, true, Berry)
+                    }
                 }
                 SettingsPage.About -> {
                     val context = LocalContext.current

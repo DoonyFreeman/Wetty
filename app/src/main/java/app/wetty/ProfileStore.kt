@@ -2,6 +2,7 @@ package app.wetty
 
 import android.content.Context
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -20,6 +21,7 @@ import java.time.YearMonth
 
 class ProfileStore(context: Context) {
     companion object {
+        private const val diaryPrefix = "diary_"
         private var shared: ProfileStore? = null
 
         @Synchronized
@@ -75,22 +77,52 @@ class ProfileStore(context: Context) {
         if (profile == null) {
             prefs.clear()
         } else {
-            prefs.remove(name)
-            prefs.remove(start)
-            prefs[complete] = "yes"
-            profile.name?.let { prefs[name] = it }
-            prefs[palette] = profile.preferences.palette.name
-            prefs[animateWetty] = profile.preferences.animateWetty
-            prefs[hideRecentPreview] = profile.preferences.hideRecentPreview
-            prefs[calendarForecast] = profile.preferences.calendarForecast
-            prefs[diaryReminder] = profile.preferences.diaryReminder
-            prefs[reminderMinute] = profile.preferences.reminderMinute
-            prefs[periods] = profile.periods.mapTo(mutableSetOf()) { period ->
-                val first = period.start.toEpochDay().toString()
-                period.end?.let { first + ":" + it.toEpochDay() } ?: first
-            }
+            prefs.writeProfile(profile)
         }
     }.readProfile()
+
+    private fun MutablePreferences.writeProfile(profile: Profile) {
+        remove(name)
+        remove(start)
+        this[complete] = "yes"
+        profile.name?.let { this[name] = it }
+        this[palette] = profile.preferences.palette.name
+        this[animateWetty] = profile.preferences.animateWetty
+        this[hideRecentPreview] = profile.preferences.hideRecentPreview
+        this[calendarForecast] = profile.preferences.calendarForecast
+        this[diaryReminder] = profile.preferences.diaryReminder
+        this[reminderMinute] = profile.preferences.reminderMinute
+        this[periods] = profile.periods.mapTo(mutableSetOf()) { period ->
+            val first = period.start.toEpochDay().toString()
+            period.end?.let { first + ":" + it.toEpochDay() } ?: first
+        }
+    }
+
+    internal suspend fun backup(): WettyBackup {
+        val prefs = store.data.first()
+        val profile = prefs.readProfile() ?: throw IOException("Profile is unavailable")
+        val diary = buildMap {
+            for ((key, raw) in prefs.asMap()) {
+                if (!key.name.startsWith(diaryPrefix)) continue
+                val day = key.name.removePrefix(diaryPrefix).toLongOrNull() ?: continue
+                val date = LocalDate.ofEpochDay(day)
+                val entry = raw as? String ?: throw IOException("Could not read the diary entry")
+                put(date, readDiary(entry))
+            }
+        }
+        return WettyBackup(profile, diary, prefs[savedArticles].orEmpty())
+    }
+
+    internal suspend fun restore(backup: WettyBackup) {
+        store.edit { prefs ->
+            prefs.clear()
+            prefs.writeProfile(backup.profile)
+            for ((date, entry) in backup.diary) {
+                prefs[diaryKey(date)] = encodeDiary(entry)
+            }
+            if (backup.bookmarks.isNotEmpty()) prefs[savedArticles] = backup.bookmarks
+        }
+    }
 
     private fun Preferences.readReminderMinute() =
         this[reminderMinute]?.takeIf { it in 0 until 24 * 60 } ?: DEFAULT_REMINDER_MINUTE
@@ -139,7 +171,11 @@ class ProfileStore(context: Context) {
 
     internal suspend fun diary(date: LocalDate): DayEntry {
         val raw = store.data.first()[diaryKey(date)] ?: return DayEntry()
-        return try {
+        return readDiary(raw)
+    }
+
+    private fun readDiary(raw: String): DayEntry =
+        try {
             val json = JSONObject(raw)
             DayEntry(buildMap {
                 for (category in DiaryCategory.entries) {
@@ -150,7 +186,6 @@ class ProfileStore(context: Context) {
         } catch (_: JSONException) {
             throw IOException("Could not read the diary entry")
         }
-    }
 
     internal suspend fun calendarIntimacyDates(month: YearMonth, through: LocalDate): Set<LocalDate> {
         val lastDate = minOf(month.atEndOfMonth(), through)
@@ -183,16 +218,20 @@ class ProfileStore(context: Context) {
 
     internal suspend fun saveDiary(date: LocalDate, entry: DayEntry) {
         val key = diaryKey(date)
-        val json = JSONObject()
-        entry.entries.forEach { (category, values) -> json.put(category.name, JSONArray(values)) }
         store.edit { prefs ->
             if (prefs[complete] == null) throw IOException("Profile is unavailable")
-            if (entry.entries.isEmpty()) prefs.remove(key) else prefs[key] = json.toString()
+            if (entry.entries.isEmpty()) prefs.remove(key) else prefs[key] = encodeDiary(entry)
         }
         if (entry.entries.isNotEmpty() && date == LocalDate.now()) DiaryReminder.dismiss(app)
     }
 
-    private fun diaryKey(date: LocalDate) = stringPreferencesKey("diary_" + date.toEpochDay())
+    private fun encodeDiary(entry: DayEntry): String {
+        val json = JSONObject()
+        entry.entries.forEach { (category, values) -> json.put(category.name, JSONArray(values)) }
+        return json.toString()
+    }
+
+    private fun diaryKey(date: LocalDate) = stringPreferencesKey(diaryPrefix + date.toEpochDay())
 
     private fun JSONObject.readMarks(category: DiaryCategory): List<String> {
         if (!has(category.name)) return emptyList()
