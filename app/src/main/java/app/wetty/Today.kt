@@ -23,6 +23,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.layout.LayoutBoundsHolder
+import androidx.compose.ui.layout.layoutBounds
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
@@ -43,17 +45,19 @@ internal fun Today(
     selected: LocalDate,
     forecast: CalendarForecast?,
     saving: Boolean,
+    canBlink: Boolean,
     onSelectDate: (LocalDate) -> Unit,
     onOpenForecast: (LocalDate) -> Unit,
     onMark: (LocalDate) -> Unit,
     onSettings: () -> Unit
 ) {
     var showCalendar by remember { mutableStateOf(false) }
+    val viewport = remember { LayoutBoundsHolder() }
     val lastStart = profile.lastStart
     val starts = remember(profile.periods) { profile.periods.mapTo(mutableSetOf()) { it.start } }
 
     Column(
-        Modifier.widthIn(max = 520.dp).fillMaxSize().verticalScroll(rememberScrollState())
+        Modifier.widthIn(max = 520.dp).fillMaxSize().layoutBounds(viewport).verticalScroll(rememberScrollState())
             .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -86,7 +90,10 @@ internal fun Today(
         }
 
         Spacer(Modifier.height(16.dp))
-        CycleCircle(profile.dayOn(selected), recorded = lastStart != null, animateWetty = profile.preferences.animateWetty)
+        CycleCircle(
+            profile.dayOn(selected), recorded = lastStart != null, viewport = viewport,
+            canBlink = canBlink && !showCalendar && profile.preferences.animateWetty
+        )
         Spacer(Modifier.height(12.dp))
         Label(selected.format(fullDate), 17, true)
         Spacer(Modifier.height(18.dp))
@@ -258,7 +265,7 @@ private fun TodayWeek(
 }
 
 @Composable
-private fun CycleCircle(day: Long?, recorded: Boolean, animateWetty: Boolean) {
+private fun CycleCircle(day: Long?, recorded: Boolean, viewport: LayoutBoundsHolder, canBlink: Boolean) {
     BoxWithConstraints(Modifier.widthIn(max = 390.dp).fillMaxWidth(.94f)) {
         val diameter = maxWidth
         Column(
@@ -303,7 +310,7 @@ private fun CycleCircle(day: Long?, recorded: Boolean, animateWetty: Boolean) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    WettyPortrait(animateWetty, Modifier.size(diameter * .60f))
+                    TodayWetty(canBlink, viewport, Modifier.size(diameter * .60f))
                     if (day != null) {
                         Label("День цикла", 18, true)
                         Label(day.toString(), 44, true, Berry)

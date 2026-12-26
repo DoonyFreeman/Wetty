@@ -131,6 +131,7 @@ internal fun MainScreen(
                         when (tab) {
                             MainTab.Today -> Today(
                                 profile, today, selected, forecast, saving,
+                                canBlink = !adding && editorEpoch == null,
                                 onSelectDate = ::selectDate,
                                 onOpenForecast = { date ->
                                     calendarPreviewEpoch = date.takeIf { it > today }?.toEpochDay()
