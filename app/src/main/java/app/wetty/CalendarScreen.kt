@@ -28,17 +28,19 @@ internal fun CalendarScreen(
     selected: LocalDate,
     forecast: CalendarForecast?,
     enabled: Boolean,
+    initialPreview: LocalDate?,
     onSelectDate: (LocalDate) -> Unit,
     onEditPeriod: (LocalDate) -> Unit,
     onOpenDiary: () -> Unit,
     onPreviewingFuture: (Boolean) -> Unit
 ) {
+    val forecastEntry = initialPreview?.takeIf { it > today && forecast?.estimateOn(it) != null }
     val selectedDay = selected.toEpochDay()
     var monthSelection by rememberSaveable { mutableLongStateOf(selectedDay) }
     val selectedMonth = YearMonth.from(selected)
-    var viewedMonth by rememberSaveable { mutableStateOf(selectedMonth) }
+    var viewedMonth by rememberSaveable { mutableStateOf(YearMonth.from(forecastEntry ?: selected)) }
     var showYear by rememberSaveable { mutableStateOf(false) }
-    var previewDay by rememberSaveable { mutableStateOf<Long?>(null) }
+    var previewDay by rememberSaveable { mutableStateOf(forecastEntry?.toEpochDay()) }
     val currentMonth = YearMonth.from(today)
     val latestMonth = YearMonth.from(forecast?.period?.endInclusive ?: today)
     val month = minOf(if (monthSelection == selectedDay) viewedMonth else selectedMonth, latestMonth)

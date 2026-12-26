@@ -44,6 +44,7 @@ internal fun Today(
     forecast: CalendarForecast?,
     saving: Boolean,
     onSelectDate: (LocalDate) -> Unit,
+    onOpenForecast: (LocalDate) -> Unit,
     onMark: (LocalDate) -> Unit,
     onSettings: () -> Unit
 ) {
@@ -97,7 +98,7 @@ internal fun Today(
             onMark(selected)
         }
         if (profile.preferences.calendarForecast) {
-            TodayForecastCard(forecast, today)
+            TodayForecastCard(forecast, today, enabled = !saving, onOpenForecast = onOpenForecast)
         }
         if (lastStart != null) {
             Column(
@@ -129,7 +130,12 @@ internal fun Today(
 }
 
 @Composable
-private fun TodayForecastCard(forecast: CalendarForecast?, today: LocalDate) {
+private fun TodayForecastCard(
+    forecast: CalendarForecast?,
+    today: LocalDate,
+    enabled: Boolean,
+    onOpenForecast: (LocalDate) -> Unit
+) {
     Column(
         Modifier.fillMaxWidth(.94f).padding(top = 24.dp).roseFramedGlass().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -138,9 +144,12 @@ private fun TodayForecastCard(forecast: CalendarForecast?, today: LocalDate) {
         if (forecast == null) {
             Label(forecastUnavailable, 14)
         } else {
-            ForecastDates(CalendarBand.Predicted, CalendarEstimate.Period.title, forecast.period)
+            ForecastDates(CalendarBand.Predicted, CalendarEstimate.Period.title, forecast.period, enabled, onOpenForecast)
             forecast.fertile?.let { range ->
-                ForecastDates(CalendarBand.Fertile, CalendarEstimate.Fertile.title, range, range.endInclusive < today)
+                ForecastDates(
+                    CalendarBand.Fertile, CalendarEstimate.Fertile.title, range, enabled, onOpenForecast,
+                    past = range.endInclusive < today
+                )
             }
             Label(forecastNotice, 14)
         }
@@ -152,6 +161,8 @@ private fun ForecastDates(
     band: CalendarBand,
     title: String,
     dates: ClosedRange<LocalDate>,
+    enabled: Boolean,
+    onOpenForecast: (LocalDate) -> Unit,
     past: Boolean = false
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -159,18 +170,37 @@ private fun ForecastDates(
             CalendarBandMarker(band)
             Label(title, 15, true)
         }
-        Label(dates.formatForecastDates(), 17, true)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            dates.forecastDateLinks().forEach { link ->
+                TextButton(
+                    onClick = { onOpenForecast(link.date) },
+                    enabled = enabled,
+                    contentPadding = PaddingValues(horizontal = 8.dp)
+                ) {
+                    Label(link.label, 17, true, if (enabled) Berry else Plum.copy(alpha = .46f))
+                    Icon(
+                        painterResource(R.drawable.ic_settings_chevron), null,
+                        Modifier.padding(start = 4.dp).size(12.dp),
+                        tint = if (enabled) Berry else Plum.copy(alpha = .46f)
+                    )
+                }
+            }
+        }
         if (past) Label("Это окно уже прошло", 14)
     }
 }
 
-internal fun ClosedRange<LocalDate>.formatForecastDates(): String {
+internal data class ForecastDateLink(val label: String, val date: LocalDate)
+
+internal fun ClosedRange<LocalDate>.forecastDateLinks(): List<ForecastDateLink> {
     val end = endInclusive.format(fullDate)
-    if (start == endInclusive) return end
     return when {
-        start.year != endInclusive.year -> "${start.format(fullDate)} – $end"
-        start.month != endInclusive.month -> "${start.format(dayAndMonth)} – $end"
-        else -> "${start.dayOfMonth}–$end"
+        start == endInclusive -> listOf(ForecastDateLink(end, start))
+        start.year != endInclusive.year || start.month != endInclusive.month -> {
+            val first = start.format(if (start.year == endInclusive.year) dayAndMonth else fullDate)
+            listOf(ForecastDateLink("с $first", start), ForecastDateLink("по $end", endInclusive))
+        }
+        else -> listOf(ForecastDateLink("${start.dayOfMonth}–$end", start))
     }
 }
 

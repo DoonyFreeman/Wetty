@@ -29,6 +29,7 @@ internal fun MainScreen(
     var tab by rememberSaveable { mutableStateOf(MainTab.Today) }
     val tabState = rememberSaveableStateHolder()
     var selectedEpoch by rememberSaveable { mutableStateOf<Long?>(null) }
+    var calendarPreviewEpoch by rememberSaveable { mutableStateOf<Long?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
     var previewingFuture by remember { mutableStateOf(false) }
     var diaryEpoch by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -126,10 +127,17 @@ internal fun MainScreen(
                             MainTab.Today -> Today(
                                 profile, today, selected, forecast, saving,
                                 onSelectDate = ::selectDate,
+                                onOpenForecast = { date ->
+                                    calendarPreviewEpoch = date.takeIf { it > today }?.toEpochDay()
+                                    if (date <= today) selectDate(date)
+                                    tabState.removeState(MainTab.Calendar.name)
+                                    tab = MainTab.Calendar
+                                },
                                 onMark = ::editPeriod, onSettings = { settings = SettingsPage.Groups }
                             )
                             MainTab.Calendar -> CalendarScreen(
                                 store, profile, today, selected, forecast, enabled = !saving && !adding,
+                                initialPreview = calendarPreviewEpoch?.let(LocalDate::ofEpochDay),
                                 onSelectDate = ::selectDate, onEditPeriod = ::editPeriod,
                                 onOpenDiary = { openDiary(null) },
                                 onPreviewingFuture = { previewingFuture = it }
