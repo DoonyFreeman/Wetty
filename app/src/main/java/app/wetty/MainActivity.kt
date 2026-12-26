@@ -33,6 +33,7 @@ class MainActivity : ComponentActivity() {
     private val transfer by viewModels<TransferViewModel>()
     internal val cycleReport by viewModels<CycleReportViewModel>()
     internal val floImport by viewModels<FloImportViewModel>()
+    internal val diary by viewModels<DiaryViewModel>()
     internal var openReminderDiary by mutableStateOf(false)
         private set
 
@@ -135,7 +136,7 @@ private fun Setup(
         error = false
         try {
             store.profile.distinctUntilChanged().collect { profile ->
-                if (profile != null) draft.reset()
+                if (profile != null) draft.reset() else lifecycle.diary.clear()
                 onProfileChange(profile)
                 loaded = true
             }
@@ -227,7 +228,7 @@ private fun Setup(
         if (page == Step.Today) {
             saved?.let { profile ->
                 MainScreen(
-                    store, profile, today, saving, error,
+                    store, profile, today, saving, error, lifecycle.diary,
                     onPeriodChange = { original, replacement, onFailure, onSuccess ->
                         if (acceptsPrimaryAction()) {
                             today = LocalDate.now()
@@ -257,7 +258,12 @@ private fun Setup(
                         }
                     },
                     onDelete = { if (acceptsPrimaryAction() && !saving) confirm = true },
-                    onTransfer = { if (acceptsPrimaryAction() && !saving) showTransfer = true },
+                    onTransfer = {
+                        if (acceptsPrimaryAction() && !saving && !lifecycle.diary.saving && lifecycle.diary.pending == null) {
+                            lifecycle.diary.clear()
+                            showTransfer = true
+                        }
+                    },
                     onImportFlo = { if (acceptsPrimaryAction() && !saving) showFloImport = true },
                     onReport = { range ->
                         if (acceptsPrimaryAction() && !saving) {

@@ -3,6 +3,7 @@ package app.wetty
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -18,6 +19,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -25,7 +27,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.catch
 import java.io.IOException
 import java.time.LocalDate
 
@@ -40,57 +42,45 @@ private val moods = mapOf(
 @Composable
 internal fun DiaryScreen(
     store: ProfileStore,
+    diary: DiaryViewModel,
     date: LocalDate,
     today: LocalDate,
     cycleDay: Long?,
     initialCategory: DiaryCategory?,
     onSelectDate: (LocalDate) -> Unit,
-    onLock: (Boolean) -> Unit,
     onClose: () -> Unit
 ) {
     var entry by remember { mutableStateOf<DayEntry?>(null) }
-    var expanded by remember { mutableStateOf(initialCategory) }
+    var expanded by rememberSaveable { mutableStateOf(initialCategory) }
     var retryRead by remember { mutableIntStateOf(0) }
     var readFailed by remember { mutableStateOf(false) }
-    var pending by remember { mutableStateOf<DayEntry?>(null) }
-    var saving by remember { mutableStateOf(false) }
-    var entryEditor by remember { mutableStateOf<DiaryCategory?>(null) }
-    val scope = rememberCoroutineScope()
+    val pending = diary.pending?.takeIf { it.date == date }?.entry
+    val written = diary.written?.takeIf { it.date == date }
+    val saving = diary.saving
     val list = rememberLazyListState()
-    val shown = pending ?: entry
-    val enabled = entry != null && !saving && pending == null
+    val shown = pending ?: written?.entry ?: entry
+    val enabled = shown != null && !saving && pending == null && !readFailed
 
     LaunchedEffect(retryRead) {
         readFailed = false
-        try {
-            entry = store.diary(date)
-            initialCategory?.let { category ->
-                // Keep the summary visible when the first two sections are opened.
-                if (category.ordinal > 1) list.scrollToItem(category.ordinal + 1)
-            }
-        } catch (_: IOException) {
+        store.observeDiary(date).catch {
+            if (it !is IOException) throw it
             readFailed = true
+        }.collect { entry = it }
+    }
+    LaunchedEffect(entry, written) {
+        if (written != null && written.entry == entry) diary.acknowledge(written)
+    }
+
+    var initialScroll by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(list, entry != null) {
+        if (entry != null && !initialScroll) {
+            initialCategory?.takeIf { it.ordinal > 1 }?.let { list.scrollToItem(it.ordinal + 1) }
+            initialScroll = true
         }
     }
 
-    fun save(next: DayEntry) {
-        if (saving) return
-        pending = next
-        saving = true
-        onLock(true)
-        scope.launch {
-            try {
-                store.saveDiary(date, next)
-                entry = next
-                pending = null
-                onLock(false)
-            } catch (_: IOException) {
-                // Keep this draft visible for retry.
-            } finally {
-                saving = false
-            }
-        }
-    }
+    fun save(next: DayEntry) = diary.save(store, date, next)
 
     fun close() {
         if (!saving && pending == null) onClose()
@@ -107,7 +97,7 @@ internal fun DiaryScreen(
             val status = when {
                 saving -> "Сохраняем…"
                 pending != null -> "Ошибка записи"
-                entry != null -> "✓ Сохранено"
+                shown?.entries?.isNotEmpty() == true -> "✓ Сохранено"
                 else -> null
             }
             status?.let {
@@ -132,7 +122,7 @@ internal fun DiaryScreen(
         pending?.takeUnless { saving }?.let { draft ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = { save(draft) }) { Label("Повторить", 15, true, Berry) }
-                TextButton(onClick = { pending = null; onLock(false) }) { Label("Отменить правку", 15) }
+                TextButton(onClick = diary::cancelPending) { Label("Отменить правку", 15) }
             }
         }
 
@@ -153,24 +143,8 @@ internal fun DiaryScreen(
                         onToggle = { expanded = if (expanded == category) null else category }
                     ) {
                         when (category) {
-                            DiaryCategory.Mood -> FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                moods.forEach { (name, image) ->
-                                    val selected = name in shown[category]
-                                    Column(
-                                        Modifier.background(
-                                            if (selected) Color(0xFFFFC1DB) else Color(0xFFFFE7F1), Capsule
-                                        ).toggleable(selected, enabled = enabled, role = Role.Checkbox) {
-                                            save(shown.toggle(category, name))
-                                        }.padding(horizontal = 8.dp, vertical = 4.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally
-                                    ) {
-                                        Image(painterResource(image), null, Modifier.size(39.dp))
-                                        Label(name, 12, selected)
-                                    }
-                                }
+                            DiaryCategory.Mood -> DiaryMoodChoices(shown[category], enabled) { name ->
+                                save(shown.toggle(category, name))
                             }
                             DiaryCategory.Symptoms, DiaryCategory.Intimacy -> FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(7.dp)
@@ -200,7 +174,9 @@ internal fun DiaryScreen(
                                     }
                                 }
                                 if (values.size < 24) {
-                                    TextButton(enabled = enabled, onClick = { entryEditor = category }) {
+                                    TextButton(enabled = enabled, onClick = {
+                                        diary.editor = DiaryViewModel.Editor(date, category, "")
+                                    }) {
                                         Label("Добавить запись", 15, true, Berry)
                                     }
                                 } else {
@@ -209,7 +185,9 @@ internal fun DiaryScreen(
                             }
                             DiaryCategory.Note -> {
                                 shown[category].firstOrNull()?.let { Label(it, 16) }
-                                TextButton(enabled = enabled, onClick = { entryEditor = category }) {
+                                TextButton(enabled = enabled, onClick = {
+                                    diary.editor = DiaryViewModel.Editor(date, category, shown[category].firstOrNull().orEmpty())
+                                }) {
                                     Label(if (shown[category].isEmpty()) "Написать заметку" else "Изменить заметку",
                                         15, true, Berry)
                                 }
@@ -221,13 +199,39 @@ internal fun DiaryScreen(
         }
     }
 
-    val category = entryEditor
-    if (category != null && shown != null) {
-        DiaryTextEditor(category, shown[category].firstOrNull().orEmpty(), onClose = { entryEditor = null }) { value ->
-            entryEditor = null
+    val editor = diary.editor?.takeIf { it.date == date }
+    if (editor != null && shown != null) {
+        val category = editor.category
+        DiaryTextEditor(category, editor.text, onChange = { diary.editor = editor.copy(text = it) },
+            onClose = { diary.editor = null }) { value ->
+            diary.editor = null
             val values = if (category == DiaryCategory.Note) listOfNotNull(value.ifBlank { null })
             else shown[category] + value
             save(shown.with(category, values))
+        }
+    }
+}
+
+@Composable
+internal fun DiaryMoodChoices(selected: List<String>, enabled: Boolean, onToggle: (String) -> Unit) {
+    val palette = LocalWettyPalette.current
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        moods.forEach { (name, image) ->
+            val active = name in selected
+            Column(
+                Modifier.heightIn(min = 48.dp)
+                    .background(if (active) palette.glassTint else Color.White.copy(alpha = .64f), Capsule)
+                    .border(1.dp, if (active) Berry else Color.White, Capsule)
+                    .toggleable(active, enabled = enabled, role = Role.Checkbox) { onToggle(name) }
+                    .padding(horizontal = 7.dp, vertical = 5.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Image(painterResource(image), null, Modifier.size(34.dp))
+                Label(name, 12, active)
+            }
         }
     }
 }
@@ -301,12 +305,12 @@ private fun DiaryArrow(label: String, previous: Boolean, enabled: Boolean, onCli
 @Composable
 private fun DiaryTextEditor(
     category: DiaryCategory,
-    existing: String,
+    value: String,
+    onChange: (String) -> Unit,
     onClose: () -> Unit,
     onSave: (String) -> Unit
 ) {
     val note = category == DiaryCategory.Note
-    var value by remember { mutableStateOf(if (note) existing else "") }
     val label = when (category) {
         DiaryCategory.Medication -> "Название и доза по желанию"
         DiaryCategory.Metrics -> "Показатель, значение и единица"
@@ -318,7 +322,7 @@ private fun DiaryTextEditor(
         text = {
             OutlinedTextField(
                 value = value, label = { Label(label, 14) },
-                onValueChange = { if (it.length <= if (note) 1000 else 120) value = it },
+                onValueChange = { if (it.length <= if (note) 1000 else 120) onChange(it) },
                 minLines = if (note) 3 else 1, maxLines = if (note) 6 else 3
             )
         },

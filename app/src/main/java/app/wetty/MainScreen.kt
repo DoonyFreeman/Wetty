@@ -19,6 +19,7 @@ internal fun MainScreen(
     today: LocalDate,
     saving: Boolean,
     error: Boolean,
+    diary: DiaryViewModel,
     onPeriodChange: (Period?, Period?, () -> Unit, () -> Unit) -> Unit,
     onSaveName: (String, () -> Unit) -> Unit,
     onPreferences: (WettyPreferences) -> Unit,
@@ -37,7 +38,7 @@ internal fun MainScreen(
     var previewingFuture by remember { mutableStateOf(false) }
     var diaryEpoch by rememberSaveable { mutableStateOf<Long?>(null) }
     var diaryCategory by rememberSaveable { mutableStateOf<DiaryCategory?>(null) }
-    var diaryLocked by remember { mutableStateOf(false) }
+    val diaryLocked = diary.saving || diary.pending != null
     val diaryDate = diaryEpoch?.let(LocalDate::ofEpochDay)
     var editorEpoch by rememberSaveable { mutableStateOf<Long?>(null) }
     var addingPeriod by rememberSaveable { mutableStateOf(false) }
@@ -64,8 +65,23 @@ internal fun MainScreen(
         diaryEpoch = date.toEpochDay()
     }
 
-    LaunchedEffect(openReminderDiary, saving, diaryDate, editorEpoch, addingPeriod) {
-        if (!openReminderDiary || saving || diaryDate != null || editorEpoch != null || addingPeriod) return@LaunchedEffect
+    fun closeDiary() {
+        diary.editor = null
+        diary.written?.let(diary::acknowledge)
+        diaryEpoch = null
+    }
+
+    fun openCalendar(date: LocalDate) {
+        calendarPreviewEpoch = date.takeIf { it > today }?.toEpochDay()
+        if (date <= today) selectDate(date)
+        tabState.removeState(MainTab.Calendar.name)
+        tab = MainTab.Calendar
+    }
+
+    LaunchedEffect(openReminderDiary, saving, diaryLocked, diaryDate, editorEpoch, addingPeriod) {
+        if (!openReminderDiary || saving || diaryLocked || diaryDate != null || editorEpoch != null || addingPeriod) {
+            return@LaunchedEffect
+        }
         settings = null
         tab = MainTab.Today
         selectDate(today)
@@ -77,8 +93,9 @@ internal fun MainScreen(
         settings = if (settings == SettingsPage.Groups) null else SettingsPage.Groups
     }
 
-    BackHandler(enabled = !saving && diaryDate == null && (adding || settings != null || tab != MainTab.Today)) {
+    BackHandler(enabled = diaryDate == null && (diaryLocked || !saving && (adding || settings != null || tab != MainTab.Today))) {
         when {
+            diaryLocked -> Unit
             adding -> adding = false
             settings != null -> backFromSettings()
             else -> tab = MainTab.Today
@@ -93,13 +110,13 @@ internal fun MainScreen(
             if (diaryDate != null) {
                 key(diaryDate) {
                     DiaryScreen(
-                        store, diaryDate, today, profile.dayOn(diaryDate), diaryCategory,
+                        store, diary, diaryDate, today, profile.dayOn(diaryDate), diaryCategory,
                         onSelectDate = {
+                            diary.written?.let(diary::acknowledge)
                             selectDate(it)
                             diaryEpoch = it.toEpochDay()
                         },
-                        onLock = { diaryLocked = it },
-                        onClose = { diaryEpoch = null }
+                        onClose = ::closeDiary
                     )
                 }
             } else {
@@ -130,15 +147,10 @@ internal fun MainScreen(
                     } else tabState.SaveableStateProvider(tab.name) {
                         when (tab) {
                             MainTab.Today -> Today(
-                                profile, today, selected, forecast, saving,
+                                store, diary, profile, today, selected, forecast, saving || adding || diaryLocked,
                                 canBlink = !adding && editorEpoch == null,
                                 onSelectDate = ::selectDate,
-                                onOpenForecast = { date ->
-                                    calendarPreviewEpoch = date.takeIf { it > today }?.toEpochDay()
-                                    if (date <= today) selectDate(date)
-                                    tabState.removeState(MainTab.Calendar.name)
-                                    tab = MainTab.Calendar
-                                },
+                                onOpenCalendar = ::openCalendar,
                                 onMark = ::editPeriod, onSettings = { settings = SettingsPage.Groups }
                             )
                             MainTab.Calendar -> CalendarScreen(
@@ -149,7 +161,7 @@ internal fun MainScreen(
                                 onPreviewingFuture = { previewingFuture = it }
                             )
                             MainTab.Analytics -> AnalyticsScreen(
-                                profile.periods, today, saving, edit = ::editPeriod,
+                                profile.periods, today, saving || adding, edit = ::editPeriod,
                                 add = { addingPeriod = true; editorEpoch = today.toEpochDay() },
                                 export = onReport
                             )
@@ -179,13 +191,14 @@ internal fun MainScreen(
             selected = tab, adding = adding, enabled = !saving && !diaryLocked,
             addEnabled = adding || !previewingFuture,
             onSelect = {
-                diaryEpoch = null
+                closeDiary()
                 adding = false
                 settings = null
                 tab = it
             },
             onAdd = {
-                diaryEpoch = null
+                diaryDate?.let(::selectDate)
+                closeDiary()
                 adding = !adding
             }
         )

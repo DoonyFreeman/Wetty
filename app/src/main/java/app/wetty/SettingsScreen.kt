@@ -36,6 +36,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.LayoutBoundsHolder
+import androidx.compose.ui.layout.layoutBounds
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -84,6 +86,7 @@ internal fun SettingsScreen(
 ) {
     val preferences = profile.preferences
     val notificationsAllowed = rememberNotificationsAllowed()
+    val viewport = remember { LayoutBoundsHolder() }
     Column(Modifier.fillMaxSize()) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
@@ -99,7 +102,8 @@ internal fun SettingsScreen(
         }
 
         Column(
-            Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            Modifier.fillMaxWidth().weight(1f).layoutBounds(viewport).verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             when (page) {
@@ -148,12 +152,15 @@ internal fun SettingsScreen(
                     }
                 }
                 SettingsPage.Wetty -> {
-                    WettyPortrait(preferences.animateWetty, Modifier.align(Alignment.CenterHorizontally).size(145.dp))
+                    key(preferences.animateWetty) {
+                        TodayWetty(enabled && preferences.animateWetty, viewport,
+                            Modifier.align(Alignment.CenterHorizontally).size(145.dp))
+                    }
                     SettingsCard {
                         SettingsToggle("Движение Ветти", preferences.animateWetty, enabled) {
                             setPreferences(preferences.copy(animateWetty = it))
                         }
-                        EditorialText("Ветти слегка покачивается при появлении на экране. Учитывается системный масштаб анимаций.", 15)
+                        EditorialText("Ветти моргает при появлении на экране. Если системные анимации отключены, картинка остаётся неподвижной.", 15)
                     }
                 }
                 SettingsPage.Privacy -> {
@@ -217,7 +224,7 @@ private fun SettingsGroups(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        WettyPortrait(profile.preferences.animateWetty, Modifier.size(84.dp))
+        Image(painterResource(R.drawable.wetty_today), null, Modifier.size(84.dp))
         Row(
             Modifier.widthIn(max = 275.dp).clip(Capsule).background(Color(0xFFF9CFE2))
                 .clickable(enabled = enabled, role = Role.Button, onClickLabel = "Изменить имя") { open(SettingsPage.Name) }

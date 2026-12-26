@@ -23,6 +23,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
@@ -49,17 +50,18 @@ internal fun BoxScope.QuickAddOverlay(
     onMark: () -> Unit,
     onCategory: (DiaryCategory) -> Unit
 ) {
-    AnimatedVisibility(visible = adding, enter = fadeIn(tween(160)), exit = fadeOut(tween(130))) {
+    val palette = LocalWettyPalette.current
+    AnimatedVisibility(visible = adding, enter = fadeIn(tween(150)), exit = fadeOut(tween(110))) {
         Box(
-            Modifier.fillMaxSize().background(Color(0xFFC44C80).copy(alpha = .21f))
-                .clickable(onClickLabel = "Закрыть панель добавления", onClick = onClose)
+            Modifier.fillMaxSize().background(Plum.copy(alpha = .14f))
+                .clickable(enabled = adding, onClickLabel = "Закрыть панель добавления", onClick = onClose)
         )
     }
     AnimatedVisibility(
         visible = adding,
         modifier = Modifier.align(Alignment.BottomCenter),
-        enter = fadeIn(tween(180)) + slideInVertically(tween(240, easing = FastOutSlowInEasing)) { it / 5 },
-        exit = fadeOut(tween(140)) + slideOutVertically(tween(170)) { it / 6 }
+        enter = fadeIn(tween(160)) + slideInVertically(tween(210, easing = FastOutSlowInEasing)) { it / 9 },
+        exit = fadeOut(tween(110)) + slideOutVertically(tween(145, easing = FastOutSlowInEasing)) { it / 11 }
     ) {
         Column(
             Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(horizontal = 12.dp)
@@ -71,7 +73,10 @@ internal fun BoxScope.QuickAddOverlay(
                     Modifier.padding(top = 62.dp).fillMaxWidth()
                         .shadow(8.dp, shape, ambientColor = Berry, spotColor = Berry.copy(alpha = .40f))
                         .background(
-                            Brush.verticalGradient(listOf(Color(0xFFFCE4EF), Color(0xFFFAD1E5), Color(0xFFFEE6F2))),
+                            Brush.verticalGradient(listOf(
+                                lerp(Color.White, palette.glassTint, .56f), palette.glassTint,
+                                lerp(Color.White, palette.glassTint, .62f)
+                            )),
                             shape
                         )
                         .border(2.dp, Brush.linearGradient(listOf(Color.White, Color(0xFFEDD3FF), Color.White)), shape)
@@ -133,7 +138,10 @@ private fun DiaryTileButton(tile: DiaryCategory, enabled: Boolean, modifier: Mod
         modifier
             .heightIn(min = 61.dp)
             .shadow(3.dp, shape, ambientColor = Berry, spotColor = Berry.copy(alpha = .28f))
-            .background(Brush.verticalGradient(listOf(Color.White, tileColors.getValue(tile), Color(0xFFFFE6F1))), shape)
+            .background(Brush.verticalGradient(listOf(
+                lerp(Color.White, tileColors.getValue(tile), .32f),
+                lerp(Color.White, tileColors.getValue(tile), .70f)
+            )), shape)
             .border(
                 1.5.dp, Brush.linearGradient(listOf(Color.White, Color.White.copy(alpha = .52f), Color.White)),
                 shape

@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import org.json.JSONArray
 import org.json.JSONException
@@ -209,10 +210,12 @@ class ProfileStore(context: Context) {
         if (updated.isEmpty()) prefs.remove(savedArticles) else prefs[savedArticles] = updated
     }[savedArticles].orEmpty()
 
-    internal suspend fun diary(date: LocalDate): DayEntry {
-        val raw = store.data.first()[diaryKey(date)] ?: return DayEntry()
-        return readDiary(raw)
-    }
+    internal suspend fun diary(date: LocalDate): DayEntry = observeDiary(date).first()
+
+    internal fun observeDiary(date: LocalDate) = store.data
+        .map { it[diaryKey(date)] }
+        .distinctUntilChanged()
+        .map { raw -> raw?.let { readDiary(it) } ?: DayEntry() }
 
     private fun readDiary(raw: String, categories: Iterable<DiaryCategory> = DiaryCategory.entries): DayEntry =
         try {
@@ -256,13 +259,20 @@ class ProfileStore(context: Context) {
         }
     }
 
-    internal suspend fun saveDiary(date: LocalDate, entry: DayEntry) {
+    internal suspend fun saveDiary(date: LocalDate, entry: DayEntry) = updateDiary(date) { entry }
+
+    internal suspend fun toggleDiaryMood(date: LocalDate, mood: String) = updateDiary(date) { raw ->
+        (raw?.let { readDiary(it) } ?: DayEntry()).toggle(DiaryCategory.Mood, mood)
+    }
+
+    private suspend fun updateDiary(date: LocalDate, update: (String?) -> DayEntry) {
         val key = diaryKey(date)
-        store.edit { prefs ->
+        val saved = store.edit { prefs ->
             if (prefs[complete] == null) throw IOException("Profile is unavailable")
+            val entry = update(prefs[key])
             if (entry.entries.isEmpty()) prefs.remove(key) else prefs[key] = encodeDiary(entry)
         }
-        if (entry.entries.isNotEmpty() && date == LocalDate.now()) DiaryReminder.dismiss(app)
+        if (saved[key] != null && date == LocalDate.now()) DiaryReminder.dismiss(app)
     }
 
     private fun encodeDiary(entry: DayEntry): String {

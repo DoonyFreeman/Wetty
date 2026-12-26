@@ -11,8 +11,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -24,11 +25,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -36,20 +39,12 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-internal enum class MainTab(val label: String, val icon: Int) {
-    Today("Сегодня", R.drawable.ic_tab_today),
-    Calendar("Календарь", R.drawable.ic_tab_calendar),
-    Analytics("Аналитика", R.drawable.ic_tab_analytics),
-    ForYou("Для тебя", R.drawable.ic_tab_for_you)
+internal enum class MainTab(val label: String, val icon: Int, val activeIcon: Int) {
+    Today("Сегодня", R.drawable.ic_tab_today, R.drawable.ic_tab_today_active),
+    Calendar("Календарь", R.drawable.ic_tab_calendar, R.drawable.ic_tab_calendar_active),
+    Analytics("Аналитика", R.drawable.ic_tab_analytics, R.drawable.ic_tab_analytics_active),
+    ForYou("Для тебя", R.drawable.ic_tab_for_you, R.drawable.ic_tab_for_you_active)
 }
-
-private val dockFill = Brush.verticalGradient(
-    0f to Color(0xFFFFF8FA), .24f to Color(0xFFFCE5F0), .72f to Color(0xFFFBD7EA), 1f to Color(0xFFFFE9F1)
-)
-private val dockRim = Brush.linearGradient(listOf(
-    Color.White, Color(0xFFF5CEFF), Color(0xFFFFFAFE), Color(0xFFE6D9FF), Color.White
-))
-private val activeFill = Brush.verticalGradient(listOf(Color(0xFFFFC4DC), Color(0xFFF9A8CB), Color(0xFFFFCDE2)))
 
 @Composable
 internal fun RoseBottomBar(
@@ -60,23 +55,31 @@ internal fun RoseBottomBar(
     onSelect: (MainTab) -> Unit,
     onAdd: () -> Unit
 ) {
+    val palette = LocalWettyPalette.current
+    val dockFill = Brush.verticalGradient(listOf(
+        lerp(Color.White, palette.glassTint, .24f), palette.glassTint,
+        lerp(Color.White, palette.glassTint, .72f)
+    ))
+    val activeFill = Brush.verticalGradient(listOf(
+        lerp(Color.White, palette.swatch, .43f), lerp(Color.White, palette.swatch, .67f),
+        lerp(Color.White, palette.swatch, .42f)
+    ))
     BoxWithConstraints(
         Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 8.dp, top = 6.dp)
-            .shadow(7.dp, Capsule, ambientColor = Berry, spotColor = Berry.copy(alpha = .44f))
-            .background(dockFill, Capsule).border(2.dp, dockRim, Capsule)
-            .padding(3.dp).border(.75.dp, Color.White.copy(alpha = .86f), Capsule)
-            .padding(3.dp)
+            .shadow(6.dp, Capsule, ambientColor = Plum, spotColor = Plum.copy(alpha = .24f))
+            .background(dockFill, Capsule).border(1.5.dp, Color.White, Capsule)
+            .padding(4.dp)
     ) {
         val compact = maxWidth < 335.dp
         val addSlot = if (compact) 52.dp else 62.dp
         val tabWidth = (maxWidth - addSlot) / MainTab.entries.size
         val offset by animateDpAsState(
             tabWidth * selected.ordinal + (if (selected.ordinal >= 2) addSlot else 0.dp),
-            tween(durationMillis = 270, easing = FastOutSlowInEasing), label = "Активная вкладка"
+            tween(durationMillis = 220, easing = FastOutSlowInEasing), label = "Активная вкладка"
         )
         val direction = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1 else -1
         val rotation by animateFloatAsState(
-            if (adding) 45f else 0f, tween(180, easing = FastOutSlowInEasing), label = "Плюс"
+            if (adding) 45f else 0f, tween(if (adding) 180 else 140, easing = FastOutSlowInEasing), label = "Плюс"
         )
 
         Box(Modifier.matchParentSize().padding(vertical = 1.dp)) {
@@ -84,7 +87,7 @@ internal fun RoseBottomBar(
                 Modifier.align(Alignment.TopStart).width(tabWidth).fillMaxHeight().graphicsLayer {
                     translationX = offset.toPx() * direction
                 }.padding(horizontal = 2.dp)
-                    .background(activeFill, Capsule).border(1.dp, Color(0xFFFED9EB), Capsule)
+                    .background(activeFill, Capsule).border(1.dp, Color.White.copy(alpha = .6f), Capsule)
             )
         }
         Row(
@@ -122,15 +125,18 @@ internal fun RoseBottomBar(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    Icon(painterResource(tab.icon), null, Modifier.size(22.dp), tint = tint)
+                    Icon(painterResource(if (isSelected) tab.activeIcon else tab.icon), null,
+                        Modifier.size(22.dp), tint = tint)
                     Spacer(Modifier.height(2.dp))
-                    Text(
+                    BasicText(
                         tab.label,
-                        fontFamily = Nunito, fontWeight = FontWeight.Bold,
-                        fontSize = if (compact) 9.sp else 11.sp,
-                        lineHeight = 13.sp, letterSpacing = 0.sp,
+                        style = TextStyle(
+                            fontFamily = Nunito,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                            lineHeight = 13.sp, color = tint, textAlign = TextAlign.Center
+                        ),
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        color = tint, textAlign = TextAlign.Center
+                        autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 11.sp)
                     )
                 }
             }

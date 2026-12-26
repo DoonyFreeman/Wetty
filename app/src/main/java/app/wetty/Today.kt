@@ -28,9 +28,11 @@ import androidx.compose.ui.layout.layoutBounds
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
+import kotlinx.coroutines.flow.catch
+import java.io.IOException
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 private val locale = Locale.forLanguageTag("ru")
@@ -40,6 +42,8 @@ private val dayAndMonth = DateTimeFormatter.ofPattern("d MMMM", locale)
 
 @Composable
 internal fun Today(
+    store: ProfileStore,
+    diary: DiaryViewModel,
     profile: Profile,
     today: LocalDate,
     selected: LocalDate,
@@ -47,14 +51,17 @@ internal fun Today(
     saving: Boolean,
     canBlink: Boolean,
     onSelectDate: (LocalDate) -> Unit,
-    onOpenForecast: (LocalDate) -> Unit,
+    onOpenCalendar: (LocalDate) -> Unit,
     onMark: (LocalDate) -> Unit,
     onSettings: () -> Unit
 ) {
-    var showCalendar by remember { mutableStateOf(false) }
     val viewport = remember { LayoutBoundsHolder() }
     val lastStart = profile.lastStart
     val starts = remember(profile.periods) { profile.periods.mapTo(mutableSetOf()) { it.start } }
+    val recordedPeriod = profile.periods.firstOrNull { it.recordedDaysWithin(selected, selected) != null }
+    val cycleDay = profile.dayOn(selected)
+    val expectedStart = forecast?.period?.start
+        ?.takeIf { selected == today && recordedPeriod == null && it > today }
 
     Column(
         Modifier.widthIn(max = 520.dp).fillMaxSize().layoutBounds(viewport).verticalScroll(rememberScrollState())
@@ -75,7 +82,7 @@ internal fun Today(
         }
 
         TextButton(
-            onClick = { showCalendar = true },
+            onClick = { onOpenCalendar(selected) },
             enabled = !saving,
             modifier = Modifier.padding(vertical = 5.dp).semantics { contentDescription = "Открыть календарь" },
             contentPadding = PaddingValues(0.dp)
@@ -89,23 +96,30 @@ internal fun Today(
             TextButton(onClick = { onSelectDate(today) }, enabled = !saving) { Label("Сегодня", 15, true, Berry) }
         }
 
-        Spacer(Modifier.height(16.dp))
-        CycleCircle(
-            profile.dayOn(selected), recorded = lastStart != null, viewport = viewport,
-            canBlink = canBlink && !showCalendar && profile.preferences.animateWetty
-        )
         Spacer(Modifier.height(12.dp))
+        CycleCircle(
+            day = recordedPeriod?.let { ChronoUnit.DAYS.between(it.start, selected) + 1 } ?: cycleDay,
+            periodDay = recordedPeriod != null,
+            countdown = expectedStart?.let { ChronoUnit.DAYS.between(today, it) },
+            recorded = lastStart != null, viewport = viewport,
+            canBlink = canBlink && profile.preferences.animateWetty
+        )
+        Spacer(Modifier.height(8.dp))
         Label(selected.format(fullDate), 17, true)
-        Spacer(Modifier.height(18.dp))
+        if (cycleDay != null && (recordedPeriod != null || expectedStart != null)) {
+            Label("$cycleDay-й день цикла", 15)
+        }
+        Spacer(Modifier.height(12.dp))
         RoseButton(
-            if (selected in starts) "Изменить дату начала" else "Отметить месячные",
+            if (recordedPeriod != null) "Изменить даты месячных" else "Отметить месячные",
             Modifier.fillMaxWidth(.94f),
             enabled = !saving
         ) {
-            onMark(selected)
+            onMark(recordedPeriod?.start ?: selected)
         }
+        key(selected) { TodayMood(store, diary, selected, enabled = !saving) }
         if (profile.preferences.calendarForecast) {
-            TodayForecastCard(forecast, today, enabled = !saving, onOpenForecast = onOpenForecast)
+            TodayForecastCard(forecast, today, enabled = !saving, onOpenForecast = onOpenCalendar)
         }
         if (lastStart != null) {
             Column(
@@ -119,18 +133,34 @@ internal fun Today(
         }
     }
 
-    if (showCalendar) {
-        Dialog(onDismissRequest = { showCalendar = false }) {
-            Column(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).glass().padding(8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Label("Выбрать день", 21, true)
-                DateGrid(today, selected, enabled = !saving, modifier = Modifier.fillMaxWidth(), markedStarts = starts) {
-                    onSelectDate(it)
-                    showCalendar = false
-                }
-                TextButton(onClick = { showCalendar = false }) { Label("Закрыть", 15) }
+}
+
+@Composable
+private fun TodayMood(store: ProfileStore, diary: DiaryViewModel, date: LocalDate, enabled: Boolean) {
+    var entry by remember { mutableStateOf<DayEntry?>(null) }
+    var failed by remember { mutableStateOf(false) }
+    var retry by remember { mutableIntStateOf(0) }
+    LaunchedEffect(store, date, retry) {
+        failed = false
+        store.observeDiary(date).catch {
+            if (it !is IOException) throw it
+            failed = true
+        }.collect { entry = it }
+    }
+
+    Column(
+        Modifier.fillMaxWidth(.94f).padding(top = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Box(Modifier.semantics { heading() }) { Label("Настроение", 18, true) }
+        DiaryMoodChoices(entry?.get(DiaryCategory.Mood).orEmpty(), enabled && !failed && entry != null) {
+            diary.toggleMood(store, date, it)
+        }
+        if (failed) {
+            TextButton(onClick = { retry++ }, enabled = enabled) { Label("Повторить загрузку настроения", 14, true, Berry) }
+        } else if (diary.moodErrorDay == date) {
+            Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                Label("Не удалось сохранить настроение. Нажми на отметку ещё раз.", 14)
             }
         }
     }
@@ -265,8 +295,15 @@ private fun TodayWeek(
 }
 
 @Composable
-private fun CycleCircle(day: Long?, recorded: Boolean, viewport: LayoutBoundsHolder, canBlink: Boolean) {
-    BoxWithConstraints(Modifier.widthIn(max = 390.dp).fillMaxWidth(.94f)) {
+private fun CycleCircle(
+    day: Long?,
+    periodDay: Boolean,
+    countdown: Long?,
+    recorded: Boolean,
+    viewport: LayoutBoundsHolder,
+    canBlink: Boolean
+) {
+    BoxWithConstraints(Modifier.widthIn(max = 350.dp).fillMaxWidth(.94f)) {
         val diameter = maxWidth
         Column(
             Modifier.fillMaxWidth().heightIn(min = diameter),
@@ -311,8 +348,11 @@ private fun CycleCircle(day: Long?, recorded: Boolean, viewport: LayoutBoundsHol
                     verticalArrangement = Arrangement.Center
                 ) {
                     TodayWetty(canBlink, viewport, Modifier.size(diameter * .60f))
-                    if (day != null) {
-                        Label("День цикла", 18, true)
+                    if (countdown != null) {
+                        Label("До месячных", 17, true)
+                        Label("≈ ${daysLabel(countdown)}", 32, true, Berry)
+                    } else if (day != null) {
+                        Label(if (periodDay) "День месячных" else "День цикла", 18, true)
                         Label(day.toString(), 44, true, Berry)
                     } else {
                         Label(if (recorded) "До отмеченного начала" else "Дата начала не указана", 18, true)

@@ -1,7 +1,8 @@
 package app.wetty
 
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,13 +17,18 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.LayoutDirection
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -31,9 +37,7 @@ import kotlin.math.roundToLong
 internal val analyticsLocale: Locale = Locale.forLanguageTag("ru")
 private val historyMonth = DateTimeFormatter.ofPattern("LLLL", analyticsLocale)
 private val historyDate = DateTimeFormatter.ofPattern("d MMM yyyy", analyticsLocale)
-private val pinkPill = Brush.verticalGradient(listOf(Color(0xFFFF87B3), Color(0xFFD52B71), Color(0xFFBB225E)))
-private val pinkRim = Brush.linearGradient(listOf(Color.White, Color(0xFFF9B2D3), Color(0xFFF875A7)))
-
+private val bleedingBar = Brush.verticalGradient(listOf(Color(0xFFFF87B3), Color(0xFFD52B71), Color(0xFFBB225E)))
 @Composable
 internal fun RoseSegments(
     options: List<String>,
@@ -42,25 +46,31 @@ internal fun RoseSegments(
     weights: List<Float> = List(options.size) { 1f },
     onSelect: (Int) -> Unit
 ) {
+    val palette = LocalWettyPalette.current
     BoxWithConstraints(
-        Modifier.fillMaxWidth().background(Color(0xFFFFDCEB), Capsule)
+        Modifier.fillMaxWidth().background(palette.glassTint, Capsule)
             .border(1.dp, Color.White, Capsule).padding(3.dp)
     ) {
         val unit = maxWidth / weights.sum()
-        val motion = spring<androidx.compose.ui.unit.Dp>(dampingRatio = .79f, stiffness = 510f)
+        val motion = tween<androidx.compose.ui.unit.Dp>(210, easing = FastOutSlowInEasing)
         val width by animateDpAsState(unit * weights[selected], motion, label = "segment width")
         val offset by animateDpAsState(unit * weights.take(selected).sum(), motion, label = "segment offset")
-        Box(
-            Modifier.matchParentSize().wrapContentWidth(Alignment.Start).offset(x = offset)
-                .width(width).shadow(3.dp, Capsule).background(pinkPill, Capsule).border(1.dp, pinkRim, Capsule)
-        )
+        val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+        Box(Modifier.matchParentSize().drawWithCache {
+            val fill = Brush.verticalGradient(listOf(Color(0xFFC52365), Color(0xFFAC1953)), endY = size.height)
+            onDrawBehind {
+                val pillWidth = width.toPx()
+                val left = if (rtl) size.width - offset.toPx() - pillWidth else offset.toPx()
+                drawRoundRect(fill, Offset(left, 0f), Size(pillWidth, size.height), CornerRadius(size.height / 2))
+            }
+        })
         Row(Modifier.fillMaxWidth().selectableGroup()) {
             options.forEachIndexed { index, text ->
                 val active = index == selected
                 Box(
                     Modifier.weight(weights[index]).clip(Capsule)
                         .selectable(active, enabled, role = Role.Tab) { onSelect(index) }
-                        .heightIn(min = 45.dp).padding(horizontal = 3.dp, vertical = 5.dp),
+                        .heightIn(min = 48.dp).padding(horizontal = 3.dp, vertical = 5.dp),
                     contentAlignment = Alignment.Center
                 ) { Label(text, 14, active, if (active) Color.White else Plum) }
             }
@@ -181,7 +191,7 @@ private fun CycleRow(cycle: CompletedCycle, maxDays: Float, saving: Boolean, onE
                     .background(Brush.verticalGradient(listOf(Color(0xFFF1DDF9), Color(0xFFD8B6EA))), Capsule)
             ) {
                 if (bleeding != null) {
-                    Box(Modifier.fillMaxWidth(bleeding.toFloat() / cycle.days).height(11.dp).background(pinkPill, Capsule))
+                    Box(Modifier.fillMaxWidth(bleeding.toFloat() / cycle.days).height(11.dp).background(bleedingBar, Capsule))
                 }
             }
         }

@@ -1,6 +1,10 @@
 package app.wetty
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -51,6 +55,7 @@ internal fun CalendarScreen(
     }
 
     val previewingFuture = !showYear && (preview != null || month > currentMonth)
+    BackHandler(enabled && showYear) { showYear = false }
     DisposableEffect(previewingFuture) {
         onPreviewingFuture(previewingFuture)
         onDispose { onPreviewingFuture(false) }
@@ -60,6 +65,16 @@ internal fun CalendarScreen(
             viewedMonth = selectedMonth
             previewDay = null
             monthSelection = selectedDay
+        }
+    }
+
+    fun openMonth(target: YearMonth) {
+        viewedMonth = target
+        previewDay = null
+        if (target <= currentMonth && target != selectedMonth) {
+            val date = if (target == currentMonth) today else target.atDay(1)
+            monthSelection = date.toEpochDay()
+            onSelectDate(date)
         }
     }
 
@@ -75,21 +90,13 @@ internal fun CalendarScreen(
         }
         if (showYear) {
             CalendarYear(store, profile.periods, today, minOf(month, currentMonth), enabled) { target ->
-                viewedMonth = target
-                if (target != selectedMonth) {
-                    val date = if (target == YearMonth.from(today)) today else target.atDay(1)
-                    monthSelection = date.toEpochDay()
-                    onSelectDate(date)
-                }
+                openMonth(target)
                 showYear = false
             }
         } else {
             CalendarMonth(
                 store, profile, today, preview ?: selected, month, forecast, enabled,
-                onMonthChange = {
-                    viewedMonth = it
-                    previewDay = null
-                },
+                onMonthChange = ::openMonth,
                 onSelectDate = { date ->
                     if (date > today) {
                         previewDay = date.toEpochDay()
@@ -234,8 +241,8 @@ private fun CalendarDaySheet(
                 tint = Plum
             )
         }
-        AnimatedVisibility(visible = expanded) {
-            CalendarDayDetails(store, date, period, enabled, onEditPeriod, onOpenDiary)
+        AnimatedVisibility(visible = expanded, enter = fadeIn(tween(130)), exit = fadeOut(tween(90))) {
+            CalendarDayDetails(store, date, period, enabled && expanded, onEditPeriod, onOpenDiary)
         }
     }
 }
