@@ -24,6 +24,7 @@ internal fun MainScreen(
     onPreferences: (WettyPreferences) -> Unit,
     onDelete: () -> Unit,
     onTransfer: () -> Unit,
+    onImportFlo: () -> Unit,
     openReminderDiary: Boolean,
     onReminderOpened: () -> Unit
 ) {
@@ -121,7 +122,8 @@ internal fun MainScreen(
                                 editPeriod = { editPeriod(lastStart ?: today) },
                                 openHistory = { settings = null; tab = MainTab.Analytics },
                                 deleteProfile = onDelete,
-                                transfer = onTransfer
+                                transfer = onTransfer,
+                                importFlo = onImportFlo
                             )
                         }
                     } else tabState.SaveableStateProvider(tab.name) {

@@ -1,0 +1,17 @@
+{
+  "operationalData": {
+    "cycles": [
+      {"period_start_date":"2025-01-31 00:00:00.0","period_end_date":"2025-02-04 00:00:00.0","period_intensity":"{}"},
+      {"period_start_date":"2025-02-27T23:00:00-03:00","period_end_date":"2025-03-03"},
+      {"period_start_date":"2025-03-25","period_end_date":null},
+      {"period_start_date":"2025-01-31","period_end_date":"2025-02-04"},
+      {"period_start_date":"2025-04-04","period_end_date":"2025-04-07"},
+      {"period_start_date":"2025-06-07","period_end_date":"2025-06-02"},
+      {"period_start_date":null,"period_end_date":null},
+      {"period_start_date":"2025-07-14","period_end_date":"invalid"},
+      {"period_start_date":"2099-01-01","period_end_date":"2099-01-03"}
+    ],
+    "notes": [{"text":"Synthetic QA only","date":"2025-02-02"}],
+    "point_events_manual_v2": [{"local_date":"2025-02-02","category":"Test"}]
+  }
+}
