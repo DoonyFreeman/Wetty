@@ -25,6 +25,7 @@ internal fun MainScreen(
     onDelete: () -> Unit,
     onTransfer: () -> Unit,
     onReport: (AnalyticsRange) -> Unit,
+    onImportFlo: () -> Unit,
     openReminderDiary: Boolean,
     onReminderOpened: () -> Unit
 ) {
@@ -122,7 +123,8 @@ internal fun MainScreen(
                                 editPeriod = { editPeriod(lastStart ?: today) },
                                 openHistory = { settings = null; tab = MainTab.Analytics },
                                 deleteProfile = onDelete,
-                                transfer = onTransfer
+                                transfer = onTransfer,
+                                importFlo = onImportFlo
                             )
                         }
                     } else tabState.SaveableStateProvider(tab.name) {

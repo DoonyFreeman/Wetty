@@ -79,7 +79,8 @@ internal fun SettingsScreen(
     editPeriod: () -> Unit,
     openHistory: () -> Unit,
     deleteProfile: () -> Unit,
-    transfer: () -> Unit
+    transfer: () -> Unit,
+    importFlo: () -> Unit
 ) {
     val preferences = profile.preferences
     val notificationsAllowed = rememberNotificationsAllowed()
@@ -173,11 +174,19 @@ internal fun SettingsScreen(
                         }
                     }
                 }
-                SettingsPage.Transfer -> SettingsCard {
-                    EditorialText("Зашифрованная копия", 19, bold = true)
-                    EditorialText("Сохрани файл на старом телефоне и открой его в Wetty на новом.", 16)
-                    TextButton(onClick = transfer, enabled = enabled) {
-                        Label("Создать или восстановить копию", 16, true, Berry)
+                SettingsPage.Transfer -> {
+                    SettingsCard {
+                        EditorialText("Зашифрованная копия", 19, bold = true)
+                        EditorialText("Сохрани файл на старом телефоне и открой его в Wetty на новом.", 16)
+                        TextButton(onClick = transfer, enabled = enabled) {
+                            Label("Создать или восстановить копию", 16, true, Berry)
+                        }
+                    }
+                    SettingsCard {
+                        EditorialText("История из Flo", 19, bold = true)
+                        TextButton(onClick = importFlo, enabled = enabled) {
+                            Label("Импортировать даты месячных", 16, true, Berry)
+                        }
                     }
                 }
                 SettingsPage.About -> {

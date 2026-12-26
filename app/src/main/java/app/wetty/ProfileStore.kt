@@ -92,7 +92,11 @@ class ProfileStore(context: Context) {
         this[calendarForecast] = profile.preferences.calendarForecast
         this[diaryReminder] = profile.preferences.diaryReminder
         this[reminderMinute] = profile.preferences.reminderMinute
-        this[periods] = profile.periods.mapTo(mutableSetOf()) { period ->
+        writePeriods(profile.periods)
+    }
+
+    private fun MutablePreferences.writePeriods(history: List<Period>) {
+        this[periods] = history.mapTo(mutableSetOf()) { period ->
             val first = period.start.toEpochDay().toString()
             period.end?.let { first + ":" + it.toEpochDay() } ?: first
         }
@@ -119,6 +123,19 @@ class ProfileStore(context: Context) {
             }
         }
         return CycleReport.build(range, today, sections, profile.periods, diary)
+    }
+
+    internal suspend fun importFlo(export: FloExport, approved: FloPreview): FloPreview {
+        var current = approved
+        store.edit { prefs ->
+            val profile = prefs.readProfile() ?: throw IOException("Profile is unavailable")
+            current = export.preview(profile.periods, LocalDate.now())
+            if (current == approved && current.additions.isNotEmpty()) {
+                prefs.remove(start)
+                prefs.writePeriods(profile.periods + current.additions)
+            }
+        }
+        return current
     }
 
     internal suspend fun backup(): WettyBackup {

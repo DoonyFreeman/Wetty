@@ -32,6 +32,7 @@ class MainActivity : ComponentActivity() {
     private val draft by viewModels<OnboardingViewModel>()
     private val transfer by viewModels<TransferViewModel>()
     internal val cycleReport by viewModels<CycleReportViewModel>()
+    internal val floImport by viewModels<FloImportViewModel>()
     internal var openReminderDiary by mutableStateOf(false)
         private set
 
@@ -102,6 +103,7 @@ private fun Setup(
     var confirm by remember { mutableStateOf(false) }
     var showTransfer by rememberSaveable { mutableStateOf(false) }
     var showReport by rememberSaveable { mutableStateOf(false) }
+    var showFloImport by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var today by remember { mutableStateOf(LocalDate.now()) }
     val lifecycle = androidx.activity.compose.LocalActivity.current as MainActivity
@@ -256,6 +258,7 @@ private fun Setup(
                     },
                     onDelete = { if (acceptsPrimaryAction() && !saving) confirm = true },
                     onTransfer = { if (acceptsPrimaryAction() && !saving) showTransfer = true },
+                    onImportFlo = { if (acceptsPrimaryAction() && !saving) showFloImport = true },
                     onReport = { range ->
                         if (acceptsPrimaryAction() && !saving) {
                             lifecycle.cycleReport.reset(range)
@@ -263,7 +266,7 @@ private fun Setup(
                         }
                     },
                     openReminderDiary = lifecycle.openReminderDiary && acceptsPrimaryAction() &&
-                        !confirm && !showTransfer && !showReport,
+                        !confirm && !showTransfer && !showFloImport && !showReport,
                     onReminderOpened = lifecycle::reminderOpened
                 )
             }
@@ -287,5 +290,8 @@ private fun Setup(
     }
     if (showReport) {
         CycleReportDialog(store, lifecycle.cycleReport, today) { showReport = false }
+    }
+    if (showFloImport) {
+        FloImportDialog(store, lifecycle.floImport) { showFloImport = false }
     }
 }
