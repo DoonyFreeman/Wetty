@@ -34,12 +34,14 @@ import java.util.Locale
 private val locale = Locale.forLanguageTag("ru")
 private val todayMonth = DateTimeFormatter.ofPattern("LLLL yyyy", locale)
 private val todayWeekday = DateTimeFormatter.ofPattern("EE", locale)
+private val dayAndMonth = DateTimeFormatter.ofPattern("d MMMM", locale)
 
 @Composable
 internal fun Today(
     profile: Profile,
     today: LocalDate,
     selected: LocalDate,
+    forecast: CalendarForecast?,
     saving: Boolean,
     onSelectDate: (LocalDate) -> Unit,
     onMark: (LocalDate) -> Unit,
@@ -94,6 +96,9 @@ internal fun Today(
         ) {
             onMark(selected)
         }
+        if (profile.preferences.calendarForecast) {
+            TodayForecastCard(forecast, today)
+        }
         if (lastStart != null) {
             Column(
                 Modifier.fillMaxWidth(.94f).padding(top = 24.dp).glass().padding(16.dp),
@@ -120,6 +125,52 @@ internal fun Today(
                 TextButton(onClick = { showCalendar = false }) { Label("Закрыть", 15) }
             }
         }
+    }
+}
+
+@Composable
+private fun TodayForecastCard(forecast: CalendarForecast?, today: LocalDate) {
+    Column(
+        Modifier.fillMaxWidth(.94f).padding(top = 24.dp).roseFramedGlass().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(Modifier.semantics { heading() }) { Label("Прогноз цикла", 21, true) }
+        if (forecast == null) {
+            Label(forecastUnavailable, 14)
+        } else {
+            ForecastDates(CalendarBand.Predicted, CalendarEstimate.Period.title, forecast.period)
+            forecast.fertile?.let { range ->
+                ForecastDates(CalendarBand.Fertile, CalendarEstimate.Fertile.title, range, range.endInclusive < today)
+            }
+            Label(forecastNotice, 14)
+        }
+    }
+}
+
+@Composable
+private fun ForecastDates(
+    band: CalendarBand,
+    title: String,
+    dates: ClosedRange<LocalDate>,
+    past: Boolean = false
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            CalendarBandMarker(band)
+            Label(title, 15, true)
+        }
+        Label(dates.formatForecastDates(), 17, true)
+        if (past) Label("Это окно уже прошло", 14)
+    }
+}
+
+internal fun ClosedRange<LocalDate>.formatForecastDates(): String {
+    val end = endInclusive.format(fullDate)
+    if (start == endInclusive) return end
+    return when {
+        start.year != endInclusive.year -> "${start.format(fullDate)} – $end"
+        start.month != endInclusive.month -> "${start.format(dayAndMonth)} – $end"
+        else -> "${start.dayOfMonth}–$end"
     }
 }
 

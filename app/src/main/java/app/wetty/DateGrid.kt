@@ -54,7 +54,14 @@ internal enum class CalendarBand(val height: Int, val color: Color) {
     Fertile(38, Color(0xFFB4DEFA))
 }
 
-internal fun DrawScope.drawCalendarBand(band: CalendarBand, left: Float, width: Float) {
+@Composable
+internal fun CalendarBandMarker(band: CalendarBand) {
+    Canvas(Modifier.size(width = 22.dp, height = 13.dp)) {
+        drawCalendarBand(band, 0f, size.width)
+    }
+}
+
+private fun DrawScope.drawCalendarBand(band: CalendarBand, left: Float, width: Float) {
     val dashed = band == CalendarBand.Predicted
     val stroke = if (dashed) 1.dp.toPx() else 0f
     val height = minOf(band.height.dp.toPx(), size.height) - 2 * stroke

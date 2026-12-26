@@ -2,6 +2,10 @@ package app.wetty
 
 import java.time.LocalDate
 
+internal const val forecastNotice = "Оценка по датам цикла. Не подходит для контрацепции."
+internal const val forecastUnavailable =
+    "Прогноз пока недоступен. Для оценки нужны регулярные записи о начале и конце месячных."
+
 internal enum class CalendarEstimate(val title: String) {
     Period("Прогноз месячных"),
     Fertile("Возможное фертильное окно")

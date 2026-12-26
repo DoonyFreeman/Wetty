@@ -40,6 +40,10 @@ internal fun MainScreen(
     var settings by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
     val selected = selectedEpoch?.let(LocalDate::ofEpochDay)?.coerceAtMost(today) ?: today
     val lastStart = profile.lastStart
+    val forecastEnabled = profile.preferences.calendarForecast
+    val forecast = remember(profile.periods, forecastEnabled, today) {
+        if (forecastEnabled) profile.periods.calendarForecast(today) else null
+    }
 
     fun editPeriod(date: LocalDate) {
         addingPeriod = false
@@ -120,12 +124,12 @@ internal fun MainScreen(
                     } else tabState.SaveableStateProvider(tab.name) {
                         when (tab) {
                             MainTab.Today -> Today(
-                                profile, today, selected, saving,
+                                profile, today, selected, forecast, saving,
                                 onSelectDate = ::selectDate,
                                 onMark = ::editPeriod, onSettings = { settings = SettingsPage.Groups }
                             )
                             MainTab.Calendar -> CalendarScreen(
-                                store, profile, today, selected, enabled = !saving && !adding,
+                                store, profile, today, selected, forecast, enabled = !saving && !adding,
                                 onSelectDate = ::selectDate, onEditPeriod = ::editPeriod,
                                 onOpenDiary = { openDiary(null) },
                                 onPreviewingFuture = { previewingFuture = it }

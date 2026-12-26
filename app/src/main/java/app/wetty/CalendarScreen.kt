@@ -1,7 +1,6 @@
 package app.wetty
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -27,6 +26,7 @@ internal fun CalendarScreen(
     profile: Profile,
     today: LocalDate,
     selected: LocalDate,
+    forecast: CalendarForecast?,
     enabled: Boolean,
     onSelectDate: (LocalDate) -> Unit,
     onEditPeriod: (LocalDate) -> Unit,
@@ -39,9 +39,6 @@ internal fun CalendarScreen(
     var viewedMonth by rememberSaveable { mutableStateOf(selectedMonth) }
     var showYear by rememberSaveable { mutableStateOf(false) }
     var previewDay by rememberSaveable { mutableStateOf<Long?>(null) }
-    val forecast = remember(profile.periods, profile.preferences.calendarForecast, today) {
-        if (profile.preferences.calendarForecast) profile.periods.calendarForecast(today) else null
-    }
     val currentMonth = YearMonth.from(today)
     val latestMonth = YearMonth.from(forecast?.period?.endInclusive ?: today)
     val month = minOf(if (monthSelection == selectedDay) viewedMonth else selectedMonth, latestMonth)
@@ -164,11 +161,11 @@ private fun CalendarMonth(
         }
         if (showsPeriod || showsFertile) {
             Box(Modifier.padding(horizontal = 8.dp)) {
-                Label("Оценка по датам цикла. Не подходит для контрацепции.", 14)
+                Label(forecastNotice, 14)
             }
         } else if (profile.preferences.calendarForecast && forecast == null && month == YearMonth.from(today)) {
             Box(Modifier.padding(horizontal = 8.dp)) {
-                Label("Прогноз пока недоступен. Для оценки нужны регулярные записи о начале и конце месячных.", 14)
+                Label(forecastUnavailable, 14)
             }
         }
         if (selected > today) {
@@ -193,9 +190,7 @@ private fun CalendarMonth(
 @Composable
 private fun CalendarLegendBand(band: CalendarBand, title: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Canvas(Modifier.size(width = 22.dp, height = 13.dp)) {
-            drawCalendarBand(band, 0f, size.width)
-        }
+        CalendarBandMarker(band)
         Label(title, 14)
     }
 }

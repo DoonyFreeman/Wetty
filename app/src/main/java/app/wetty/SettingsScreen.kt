@@ -114,7 +114,7 @@ internal fun SettingsScreen(
                         Label(if (lastStart == null) "Добавить дату" else "Изменить даты", 16, true, Berry)
                     }
                     TextButton(onClick = openHistory, enabled = enabled) { Label("История циклов", 16, true, Berry) }
-                    SettingsToggle("Прогноз в календаре", preferences.calendarForecast, enabled) {
+                    SettingsToggle("Прогноз цикла", preferences.calendarForecast, enabled) {
                         setPreferences(preferences.copy(calendarForecast = it))
                     }
                     EditorialText(
