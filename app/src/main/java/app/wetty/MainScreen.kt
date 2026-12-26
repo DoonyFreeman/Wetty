@@ -24,6 +24,7 @@ internal fun MainScreen(
     onPreferences: (WettyPreferences) -> Unit,
     onDelete: () -> Unit,
     onTransfer: () -> Unit,
+    onReport: (AnalyticsRange) -> Unit,
     openReminderDiary: Boolean,
     onReminderOpened: () -> Unit
 ) {
@@ -146,7 +147,8 @@ internal fun MainScreen(
                             )
                             MainTab.Analytics -> AnalyticsScreen(
                                 profile.periods, today, saving, edit = ::editPeriod,
-                                add = { addingPeriod = true; editorEpoch = today.toEpochDay() }
+                                add = { addingPeriod = true; editorEpoch = today.toEpochDay() },
+                                export = onReport
                             )
                             MainTab.ForYou -> ForYouScreen(store, profile.periods, today, adding) { date ->
                                 openDiary(DiaryCategory.Symptoms, date)

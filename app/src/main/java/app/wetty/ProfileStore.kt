@@ -98,6 +98,29 @@ class ProfileStore(context: Context) {
         }
     }
 
+    internal suspend fun cycleReport(
+        range: AnalyticsRange,
+        today: LocalDate,
+        sections: Set<ReportSection>
+    ): CycleReport {
+        val prefs = store.data.first()
+        val profile = prefs.readProfile() ?: throw IOException("Profile is unavailable")
+        val categories = sections.flatMap { it.categories }.toSet()
+        val from = range.months?.let(today::minusMonths)
+        val diary = if (categories.isEmpty()) emptyMap() else buildMap {
+            for ((key, raw) in prefs.asMap()) {
+                if (!key.name.startsWith(diaryPrefix)) continue
+                val date = key.name.removePrefix(diaryPrefix).toLongOrNull()?.let { epoch ->
+                    if (epoch in LocalDate.MIN.toEpochDay()..today.toEpochDay()) LocalDate.ofEpochDay(epoch) else null
+                } ?: continue
+                if (from != null && date < from) continue
+                val entry = raw as? String ?: throw IOException("Could not read the diary entry")
+                put(date, readDiary(entry, categories))
+            }
+        }
+        return CycleReport.build(range, today, sections, profile.periods, diary)
+    }
+
     internal suspend fun backup(): WettyBackup {
         val prefs = store.data.first()
         val profile = prefs.readProfile() ?: throw IOException("Profile is unavailable")
@@ -174,11 +197,11 @@ class ProfileStore(context: Context) {
         return readDiary(raw)
     }
 
-    private fun readDiary(raw: String): DayEntry =
+    private fun readDiary(raw: String, categories: Iterable<DiaryCategory> = DiaryCategory.entries): DayEntry =
         try {
             val json = JSONObject(raw)
             DayEntry(buildMap {
-                for (category in DiaryCategory.entries) {
+                for (category in categories) {
                     if (!json.has(category.name)) continue
                     put(category, json.readMarks(category))
                 }

@@ -1,0 +1,65 @@
+package app.wetty
+
+import org.junit.Assert.*
+import java.time.LocalDate
+import org.junit.Test
+
+class CycleReportTest {
+    private val today = LocalDate.of(2026, 12, 26)
+    private val cutoff = today.minusMonths(3)
+
+    @Test
+    fun historyAndSummaryUseAnalyticsCutoffAndKeepUnknownEnd() {
+        val periods = listOf(
+            Period(cutoff.minusDays(28), cutoff.minusDays(24)),
+            Period(cutoff, cutoff.plusDays(4)),
+            Period(cutoff.plusDays(30)),
+            Period(today.plusDays(1))
+        )
+        val report = CycleReport.build(AnalyticsRange.Quarter, today, defaultReportSections, periods, emptyMap())
+
+        assertEquals(cutoff, report.from)
+        assertEquals(today, report.through)
+        val summary = report.blocks.first { it.section == ReportSection.Summary }.rows
+        assertTrue(summary.any { it.contains("30 дней") })
+        val history = report.blocks.first { it.section == ReportSection.History }.rows
+        assertEquals(2, history.size)
+        assertTrue(history[0].contains("26.09.2026"))
+        assertTrue(history[0].contains("30.09.2026"))
+        assertTrue(history[1].contains("конец не указан"))
+    }
+
+    @Test
+    fun intimateEntriesAndNotesRequireIndependentSelection() {
+        val diary = mapOf(
+            cutoff.minusDays(1) to DayEntry(mapOf(DiaryCategory.Note to listOf("до периода"))),
+            today to DayEntry(mapOf(
+                DiaryCategory.Note to listOf("личный текст"),
+                DiaryCategory.Intimacy to listOf("личная отметка"),
+                DiaryCategory.Symptoms to listOf("головная боль")
+            )),
+            today.plusDays(1) to DayEntry(mapOf(DiaryCategory.Symptoms to listOf("после периода")))
+        )
+        fun report(vararg sections: ReportSection) =
+            CycleReport.build(AnalyticsRange.Quarter, today, sections.toSet(), emptyList(), diary)
+                .blocks.flatMap { it.rows }.joinToString("\n")
+
+        assertFalse(defaultReportSections.any { it in setOf(ReportSection.Notes, ReportSection.Intimacy) })
+        assertTrue(report(ReportSection.Diary).contains("головная боль"))
+        assertFalse(report(ReportSection.Diary).contains("после периода"))
+        assertFalse(report(ReportSection.Diary).contains("личн"))
+        assertTrue(report(ReportSection.Notes).contains("личный текст"))
+        assertFalse(report(ReportSection.Notes).contains("личная отметка"))
+        assertFalse(report(ReportSection.Notes).contains("до периода"))
+        assertTrue(report(ReportSection.Intimacy).contains("личная отметка"))
+        assertFalse(report(ReportSection.Intimacy).contains("личный текст"))
+    }
+
+    @Test
+    fun reportWithNoMatchingDataCannotBeSaved() {
+        val report = CycleReport.build(AnalyticsRange.All, today, defaultReportSections,
+            emptyList(), emptyMap())
+        assertNull(report.from)
+        assertFalse(report.hasData)
+    }
+}

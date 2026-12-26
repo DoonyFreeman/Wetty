@@ -31,6 +31,7 @@ import java.util.Locale
 class MainActivity : ComponentActivity() {
     private val draft by viewModels<OnboardingViewModel>()
     private val transfer by viewModels<TransferViewModel>()
+    internal val cycleReport by viewModels<CycleReportViewModel>()
     internal var openReminderDiary by mutableStateOf(false)
         private set
 
@@ -100,6 +101,7 @@ private fun Setup(
     var retry by remember { mutableIntStateOf(0) }
     var confirm by remember { mutableStateOf(false) }
     var showTransfer by rememberSaveable { mutableStateOf(false) }
+    var showReport by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var today by remember { mutableStateOf(LocalDate.now()) }
     val lifecycle = androidx.activity.compose.LocalActivity.current as MainActivity
@@ -254,7 +256,14 @@ private fun Setup(
                     },
                     onDelete = { if (acceptsPrimaryAction() && !saving) confirm = true },
                     onTransfer = { if (acceptsPrimaryAction() && !saving) showTransfer = true },
-                    openReminderDiary = lifecycle.openReminderDiary && acceptsPrimaryAction() && !confirm && !showTransfer,
+                    onReport = { range ->
+                        if (acceptsPrimaryAction() && !saving) {
+                            lifecycle.cycleReport.reset(range)
+                            showReport = true
+                        }
+                    },
+                    openReminderDiary = lifecycle.openReminderDiary && acceptsPrimaryAction() &&
+                        !confirm && !showTransfer && !showReport,
                     onReminderOpened = lifecycle::reminderOpened
                 )
             }
@@ -275,5 +284,8 @@ private fun Setup(
     }
     if (showTransfer) {
         TransferDialog(store, transfer, saved != null) { showTransfer = false }
+    }
+    if (showReport) {
+        CycleReportDialog(store, lifecycle.cycleReport, today) { showReport = false }
     }
 }

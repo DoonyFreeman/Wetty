@@ -74,7 +74,8 @@ internal fun AnalyticsScreen(
     today: LocalDate,
     saving: Boolean,
     edit: (LocalDate) -> Unit,
-    add: () -> Unit
+    add: () -> Unit,
+    export: (AnalyticsRange) -> Unit
 ) {
     var range by rememberSaveable { mutableStateOf(AnalyticsRange.HalfYear) }
     var shownRows by rememberSaveable(range) { mutableIntStateOf(3) }
@@ -84,7 +85,14 @@ internal fun AnalyticsScreen(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Box(Modifier.padding(start = 6.dp, top = 8.dp).semantics { heading() }) { Label("Аналитика", 31) }
+        FlowRow(
+            Modifier.fillMaxWidth().padding(start = 6.dp, top = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            itemVerticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(Modifier.semantics { heading() }) { Label("Аналитика", 31) }
+            TextButton(onClick = { export(range) }, enabled = !saving) { Label("Отчёт PDF", 15, true, Berry) }
+        }
         RoseSegments(AnalyticsRange.entries.map { it.title }, range.ordinal, !saving) {
             range = AnalyticsRange.entries[it]
         }
