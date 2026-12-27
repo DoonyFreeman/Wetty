@@ -44,7 +44,7 @@ internal fun ForYouScreen(
     overlayOpen: Boolean,
     openDiary: (LocalDate) -> Unit
 ) {
-    val windows = remember(periods, today) { periods.observationWindows(today) }
+    val windows = remember(periods, today) { periods.observationWindows(today).takeLast(recentObservationCycles) }
     var data by remember { mutableStateOf<ForYouData?>(null) }
     var loadFailed by remember { mutableStateOf(false) }
     var retry by remember { mutableIntStateOf(0) }

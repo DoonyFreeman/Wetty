@@ -118,10 +118,13 @@ class ProfileStore(context: Context) {
         return CycleReport.build(range, today, sections, profile.periods, diary)
     }
 
-    internal fun observeSymptomStatistics(range: AnalyticsRange, today: LocalDate) = store.data
+    internal fun observeSymptomAnalytics(range: AnalyticsRange, today: LocalDate) = store.data
         .map { prefs ->
-            val days = prefs.readDiaryRange(range.months?.let(today::minusMonths), today, setOf(DiaryCategory.Symptoms))
-            symptomStatistics(days, today, range)
+            val from = range.months?.let(today::minusMonths)
+            val days = prefs.readDiaryRange(from, today, setOf(DiaryCategory.Symptoms))
+            val stats = symptomStatistics(days, today, range)
+            val windows = prefs.readProfile()?.periods.orEmpty().observationWindows(today, from)
+            SymptomAnalytics(stats, windows.size, findObservations(windows, stats.marksByDate))
         }.distinctUntilChanged().flowOn(Dispatchers.Default)
 
     private fun Preferences.readDiaryRange(

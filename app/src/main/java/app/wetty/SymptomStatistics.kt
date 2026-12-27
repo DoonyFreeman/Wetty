@@ -3,6 +3,12 @@ package app.wetty
 import java.time.LocalDate
 import java.time.YearMonth
 
+internal data class SymptomAnalytics(
+    val statistics: SymptomStatistics,
+    val completedWindows: Int,
+    val observations: List<CycleObservation>
+)
+
 internal data class SymptomDayCounts(val present: Int, val absent: Int)
 
 internal data class SymptomStatistics(

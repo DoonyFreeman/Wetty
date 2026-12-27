@@ -19,16 +19,26 @@ import java.io.IOException
 import java.time.LocalDate
 
 @Composable
-internal fun SymptomStatisticsCard(store: ProfileStore, today: LocalDate, range: AnalyticsRange) {
+internal fun SymptomAnalyticsCards(
+    store: ProfileStore,
+    today: LocalDate,
+    range: AnalyticsRange
+) {
     var retry by remember { mutableIntStateOf(0) }
-    var stats by remember(store, today, range, retry) { mutableStateOf<SymptomStatistics?>(null) }
+    var analytics by remember(store, today, range, retry) { mutableStateOf<SymptomAnalytics?>(null) }
     var failed by remember(store, today, range, retry) { mutableStateOf(false) }
     LaunchedEffect(store, today, range, retry) {
-        store.observeSymptomStatistics(range, today).catch {
+        store.observeSymptomAnalytics(range, today).catch {
             if (it !is IOException) throw it
             failed = true
-        }.collect { stats = it }
+        }.collect { analytics = it }
     }
+
+    val data = analytics
+    if (!failed && data != null) {
+        SymptomObservationsCard(data.observations, data.completedWindows, range)
+    }
+    val current = data?.statistics
 
     Column(
         Modifier.fillMaxWidth().roseFramedGlass().padding(15.dp),
@@ -36,7 +46,6 @@ internal fun SymptomStatisticsCard(store: ProfileStore, today: LocalDate, range:
         horizontalAlignment = Alignment.Start
     ) {
         Box(Modifier.semantics { heading() }) { Label("Симптомы по дням", 22, true) }
-        val current = stats
         when {
             failed -> {
                 Label("Не удалось загрузить отметки о симптомах.", 15)

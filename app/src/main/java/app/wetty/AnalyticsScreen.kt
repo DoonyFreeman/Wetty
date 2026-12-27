@@ -126,7 +126,7 @@ internal fun AnalyticsScreen(
                 Label("Завершённые циклы · $count", 13)
             }
         }
-        SymptomStatisticsCard(store, today, range)
+        SymptomAnalyticsCards(store, today, range)
         Column(Modifier.fillMaxWidth().roseFramedGlass().padding(horizontal = 15.dp, vertical = 10.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween) {

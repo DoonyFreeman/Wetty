@@ -28,8 +28,8 @@ internal fun InsightCard(observation: CycleObservation, open: () -> Unit) {
         BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 7.dp)) {
             val artwork = painterResource(R.drawable.wetty_reading)
             val summary =
-                "В ${observation.matchingCycles} из ${observation.recordedCycles} циклов с отметками ты отмечала " +
-                    "${observation.symptom.inSentence} перед месячными."
+                "Перед месячными ты отмечала ${observation.symptom.inSentence} в ${observation.matchingCycles} " +
+                    "из ${observation.recordedCycles} циклов с отметками об этом симптоме."
             val width = maxWidth
             val fontScale = LocalDensity.current.fontScale
             if (width / fontScale >= 240.dp) {
@@ -92,11 +92,11 @@ internal fun ObservationSources(
                     val firstDate = from.format(if (from.year == to.year) shortObservationDate else fullDate)
                     EditorialText(
                         "$firstDate — ${to.format(fullDate)} · ${observation.matchingCycles} из " +
-                            "${observation.recordedCycles} циклов с отметками",
+                            "${observation.recordedCycles} циклов с отметками об этом симптоме",
                         15, Modifier.padding(vertical = 5.dp)
                     )
                     EditorialText(
-                        "Учитываются записи за пять дней до отмеченного начала. " +
+                        "Учитываются записи за пять дней до отмеченного начала. Пропуски исключены. " +
                             "Каждый цикл считается один раз. Ниже — дни с этой отметкой.",
                         15
                     )
