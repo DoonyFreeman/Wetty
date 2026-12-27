@@ -36,7 +36,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private val monthFormat = DateTimeFormatter.ofPattern("LLLL yyyy", Locale.forLanguageTag("ru"))
-private val weekdays = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
+internal val calendarWeekdays = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
 private val dayShape = RoundedCornerShape(14.dp)
 private val dayFill = Brush.verticalGradient(listOf(Color(0xFFFF98BD), Color(0xFFD52E75), Color(0xFFBA215F)))
 private val dayRim = Brush.linearGradient(listOf(Color.White, Color(0xFFFFB8D7), Color(0xFFF990B6)))
@@ -136,7 +136,7 @@ internal fun DateMonthGrid(
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp)) {
-            weekdays.forEach {
+            calendarWeekdays.forEach {
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                     Label(it, 14, true, Plum.copy(alpha = .76f))
                 }

@@ -48,6 +48,8 @@ internal fun SymptomStatisticsCard(store: ProfileStore, today: LocalDate, range:
                 Label("Дней с отметками · ${current.recordedDays}", 16, true)
                 Label("Дней с симптомами · ${current.daysWithSymptoms}", 15)
                 Label("Учитываются только сделанные отметки. Пропущенные дни в подсчёт не входят.", 14)
+                HorizontalDivider()
+                SymptomHeatmap(current, today, range)
                 for (symptom in DiarySymptom.entries) {
                     val counts = current.bySymptom[symptom] ?: continue
                     HorizontalDivider()
