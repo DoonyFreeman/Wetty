@@ -12,7 +12,8 @@ internal enum class DiaryCategory(val title: String, val icon: Int) {
 internal data class DayEntry(
     val entries: Map<DiaryCategory, List<String>> = emptyMap(),
     val intimacyEvents: List<IntimacyEvent> = emptyList(),
-    val libido: Libido? = null
+    val libido: Libido? = null,
+    val symptomMarks: Map<DiarySymptom, SymptomMark> = emptyMap()
 ) {
     operator fun get(category: DiaryCategory): List<String> = entries[category].orEmpty()
 
@@ -26,8 +27,29 @@ internal data class DayEntry(
     val hasIntimacy: Boolean
         get() = hasLegacyIntimacy || intimacyEvents.isNotEmpty()
 
+    val recordedSymptoms: Map<DiarySymptom, SymptomMark>
+        get() {
+            val legacy = this[DiaryCategory.Symptoms]
+            return buildMap {
+                for (symptom in DiarySymptom.entries) {
+                    val mark = symptomMarks[symptom] ?: SymptomMark.Present.takeIf { symptom.title in legacy }
+                    if (mark != null) put(symptom, mark)
+                }
+            }
+        }
+
+    val presentSymptoms: Set<DiarySymptom>
+        get() = recordedSymptoms.filterValues { it.isPresent }.keys
+
+    val unrecognizedSymptoms: List<String>
+        get() = this[DiaryCategory.Symptoms].filter { label -> DiarySymptom.entries.none { it.title == label } }
+
+    fun withSymptom(symptom: DiarySymptom, mark: SymptomMark?): DayEntry =
+        with(DiaryCategory.Symptoms, this[DiaryCategory.Symptoms].filterNot { it == symptom.title })
+            .copy(symptomMarks = if (mark == null) symptomMarks - symptom else symptomMarks + (symptom to mark))
+
     val isEmpty: Boolean
-        get() = entries.isEmpty() && intimacyEvents.isEmpty() && libido == null
+        get() = entries.isEmpty() && intimacyEvents.isEmpty() && libido == null && symptomMarks.isEmpty()
 
     fun editIntimacyEvent(index: Int, event: IntimacyEvent?): DayEntry {
         if (hasLegacyIntimacy && index == 0) {
@@ -44,7 +66,7 @@ internal data class DayEntry(
     }
 
     val summaryBadges: List<String>
-        get() = this[DiaryCategory.Mood] + this[DiaryCategory.Symptoms] +
+        get() = this[DiaryCategory.Mood] + presentSymptoms.map { it.title } + unrecognizedSymptoms +
             listOfNotNull(DiaryCategory.Intimacy.title.takeIf { hasIntimacy }) +
             listOf(DiaryCategory.Medication, DiaryCategory.Metrics, DiaryCategory.Note)
                 .filter { this[it].isNotEmpty() }.map { it.title }

@@ -53,7 +53,11 @@ internal data class CycleReport(val from: LocalDate?, val through: LocalDate, va
                     }
                     else -> diaryDays.flatMap { (date, entry) ->
                         section.categories.mapNotNull { category ->
-                            val recorded = entry[category].filter { it.isNotBlank() }
+                            val recorded = if (category == DiaryCategory.Symptoms) {
+                                entry.recordedSymptoms.map { (symptom, mark) ->
+                                    if (mark == SymptomMark.Present) symptom.title else "${symptom.title} · ${mark.label}"
+                                } + entry.unrecognizedSymptoms.filter { it.isNotBlank() }
+                            } else entry[category].filter { it.isNotBlank() }
                             val values = if (category == DiaryCategory.Intimacy && entry.hasIntimacy && recorded.isEmpty()) {
                                 listOf("Есть отметка")
                             } else recorded

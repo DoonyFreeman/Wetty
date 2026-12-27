@@ -29,7 +29,6 @@ import kotlinx.coroutines.flow.catch
 import java.io.IOException
 import java.time.LocalDate
 
-private val symptoms = DiarySymptom.entries.map { it.title }
 private val moods = mapOf(
     "Радость" to R.drawable.wetty_mood_joy,
     "Спокойствие" to R.drawable.wetty_mood_calm,
@@ -144,9 +143,14 @@ internal fun DiaryScreen(
                             DiaryCategory.Mood -> DiaryMoodChoices(shown[category], enabled) { name ->
                                 save(shown.toggle(category, name))
                             }
-                            DiaryCategory.Symptoms -> DiaryChoices(
-                                symptoms, enabled, { it in shown[category] }, { it }
-                            ) { name -> save(shown.toggle(category, name)) }
+                            DiaryCategory.Symptoms -> SymptomSection(
+                                shown.recordedSymptoms, enabled,
+                                onToggle = { symptom ->
+                                    val current = shown.recordedSymptoms[symptom]
+                                    save(shown.withSymptom(symptom, if (current?.isPresent == true) null else SymptomMark.Present))
+                                },
+                                onDetails = { diary.symptomEditor = DiaryViewModel.SymptomEditor(date) }
+                            )
                             DiaryCategory.Intimacy -> IntimacySection(
                                 shown, enabled,
                                 onMark = { save(shown.copy(intimacyEvents = shown.intimacyEvents + IntimacyEvent())) },
@@ -190,6 +194,23 @@ internal fun DiaryScreen(
                 }
             }
         }
+    }
+
+    val symptomEditor = diary.symptomEditor?.takeIf { it.date == date }
+    if (symptomEditor != null && shown != null) {
+        SymptomEditorDialog(
+            editor = symptomEditor,
+            onSelect = { symptom ->
+                diary.symptomEditor = symptomEditor.copy(symptom = symptom, mark = shown.recordedSymptoms[symptom])
+            },
+            onMark = { diary.symptomEditor = symptomEditor.copy(mark = it) },
+            onDismiss = { diary.symptomEditor = null },
+            onSave = {
+                val symptom = symptomEditor.symptom
+                diary.symptomEditor = null
+                if (symptom != null) save(shown.withSymptom(symptom, symptomEditor.mark))
+            }
+        )
     }
 
     val intimacyEditor = diary.intimacyEditor?.takeIf { it.date == date }
@@ -248,7 +269,10 @@ internal fun DiaryMoodChoices(selected: List<String>, enabled: Boolean, onToggle
 
 @Composable
 private fun DiarySummary(entry: DayEntry) {
-    val badges = entry.summaryBadges + listOfNotNull("Либидо".takeIf { entry.libido != null })
+    val badges = entry.summaryBadges + listOfNotNull(
+        "Либидо".takeIf { entry.libido != null },
+        "Отмечено отсутствие симптома".takeIf { SymptomMark.Absent in entry.recordedSymptoms.values }
+    )
     Box(Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().padding(top = 14.dp).glass().padding(16.dp)) {
             Label("Мои отметки", 21, true)

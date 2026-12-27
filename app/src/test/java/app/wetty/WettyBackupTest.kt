@@ -42,13 +42,42 @@ class WettyBackupTest {
             )
         ))
         val file = modern.encrypt(password)
-        assertEquals(2, file["WETTY".length].toInt())
+        assertEquals(3, file["WETTY".length].toInt())
         assertEquals(file["WETTY".length], backup.encrypt(password)["WETTY".length])
         assertEquals(file["WETTY".length], backup.copy(diary = emptyMap()).encrypt(password)["WETTY".length])
         val restored = readWettyBackup(ByteArrayInputStream(file), password, today)
         assertEquals(modern, restored)
         assertEquals(listOf(IntimacyEvent()), restored.diary.getValue(legacyDate).recordedIntimacy)
         assertEquals(listOf("Близость"), restored.diary.getValue(today).summaryBadges)
+    }
+
+    @Test
+    fun restoresVersionTwoIntimacyAndIndependentLibido() {
+        val file = java.util.Base64.getDecoder().decode(
+            "V0VUVFkCyUqsBgwE9MDHMEsstvg2EiplVHgMgmtMKS3Unx7+VahB1+1WnjI1v1QXGwEmzyCV3dh4L2G0wZaW3yQ0" +
+            "LKtVCK/mOwQe1rgOg7MzMOAq8vLgOUB4guZeKTmUleLRMQm3UuNvOdgbLDbHPED8QGQg0kDMbz94wvTwrN4tjjcX" +
+            "6+Z+zVTS3HZyfYx4cq0hxt61sdCfSk9hqL/umksKAHLB8rtQK4k5U9GdAL2Yq6qhy1dLXv/Xo8+EaDUCHxQ47eQ6" +
+            "FdI+5JX+vNF0YLqqnv2oCwxmVDaL8N0zMgcF8yK1xYIfnz0c/Q472K+bTg9wb5G/pBVJQKSoxN2WdSAvayxz2scE" +
+            "Zjh+ha4x/H+ScPdLrLvUuYRVljLOP+IQc4V7CKYldZXeLP27qWP8gNCPEQl4Fry9IV1rWxUe7trMopX7xJZ828YZ" +
+            "UNS/X7vtrZjf6x0ziv+BSb4xnsyAc33kMST7QNhxSMJL0H7VttHWWAUOEFysC3EkfBPek4s="
+        )
+        val restored = readWettyBackup(ByteArrayInputStream(file), password, today)
+        assertEquals(3, restored.diary.getValue(today).intimacyEvents.size)
+        assertEquals(Libido.Low, restored.diary.getValue(today).libido)
+        assertTrue(restored.diary.getValue(today.minusDays(1)).hasLegacyIntimacy)
+        assertTrue(restored.diary.getValue(today).recordedSymptoms.isEmpty())
+    }
+
+    @Test
+    fun retainsSymptomSeverityAndDistinguishesAbsenceFromAnEmptyDayAfterTransfer() {
+        val marks = mapOf(DiarySymptom.Fatigue to SymptomMark.Absent, DiarySymptom.Headache to SymptomMark.Strong)
+        val modern = backup.copy(diary = backup.diary + (today to DayEntry(symptomMarks = marks)))
+        val file = modern.encrypt(password)
+        assertEquals(3, file["WETTY".length].toInt())
+        val restored = readWettyBackup(ByteArrayInputStream(file), password, today)
+        assertEquals(modern, restored)
+        assertEquals(SymptomMark.Absent, restored.diary.getValue(today).recordedSymptoms[DiarySymptom.Fatigue])
+        assertNull(restored.diary.getValue(today).recordedSymptoms[DiarySymptom.Pain])
     }
 
     @Test

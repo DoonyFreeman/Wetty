@@ -10,7 +10,9 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import org.json.JSONArray
@@ -112,18 +114,30 @@ class ProfileStore(context: Context) {
         val profile = prefs.readProfile() ?: throw IOException("Profile is unavailable")
         val categories = sections.flatMap { it.categories }.toSet()
         val from = range.months?.let(today::minusMonths)
-        val diary = if (categories.isEmpty()) emptyMap() else buildMap {
-            for ((key, raw) in prefs.asMap()) {
-                if (!key.name.startsWith(diaryPrefix)) continue
-                val date = key.name.removePrefix(diaryPrefix).toLongOrNull()?.let { epoch ->
-                    if (epoch in LocalDate.MIN.toEpochDay()..today.toEpochDay()) LocalDate.ofEpochDay(epoch) else null
-                } ?: continue
-                if (from != null && date < from) continue
-                val entry = raw as? String ?: throw IOException("Could not read the diary entry")
-                put(date, readDiary(entry, categories))
-            }
-        }
+        val diary = prefs.readDiaryRange(from, today, categories)
         return CycleReport.build(range, today, sections, profile.periods, diary)
+    }
+
+    internal fun observeSymptomStatistics(range: AnalyticsRange, today: LocalDate) = store.data
+        .map { prefs ->
+            val days = prefs.readDiaryRange(range.months?.let(today::minusMonths), today, setOf(DiaryCategory.Symptoms))
+            symptomStatistics(days, today, range)
+        }.distinctUntilChanged().flowOn(Dispatchers.Default)
+
+    private fun Preferences.readDiaryRange(
+        from: LocalDate?,
+        today: LocalDate,
+        categories: Set<DiaryCategory>
+    ): Map<LocalDate, DayEntry> = if (categories.isEmpty()) emptyMap() else buildMap {
+        val firstDay = from?.toEpochDay() ?: LocalDate.MIN.toEpochDay()
+        val lastDay = today.toEpochDay()
+        for ((key, raw) in asMap()) {
+            if (!key.name.startsWith(diaryPrefix)) continue
+            val epoch = key.name.removePrefix(diaryPrefix).toLongOrNull() ?: continue
+            if (epoch !in firstDay..lastDay) continue
+            val entry = raw as? String ?: throw IOException("Could not read the diary entry")
+            put(LocalDate.ofEpochDay(epoch), readDiary(entry, categories))
+        }
     }
 
     internal suspend fun importFlo(export: FloExport, approved: FloPreview): FloPreview {
@@ -193,12 +207,11 @@ class ProfileStore(context: Context) {
             val symptoms = buildMap {
                 for (date in windows.flatten()) {
                     val raw = prefs[diaryKey(date)] ?: continue
-                    val marks = JSONObject(raw).readMarks(DiaryCategory.Symptoms)
-                    put(date, DiarySymptom.entries.filter { it.title in marks }.toSet())
+                    put(date, readDiary(raw, setOf(DiaryCategory.Symptoms)).recordedSymptoms)
                 }
             }
             ForYouData(findObservation(windows, symptoms), bookmarks)
-        } catch (_: JSONException) {
+        } catch (_: IOException) {
             ForYouData(null, bookmarks, observationUnavailable = true)
         }
     }
@@ -235,7 +248,8 @@ class ProfileStore(context: Context) {
                 val id = json.getString("libido")
                 Libido.entries.firstOrNull { it.id == id } ?: throw JSONException("Unknown libido")
             } else null
-            DayEntry(marks, events, libido)
+            val symptoms = if (DiaryCategory.Symptoms in categories) json.readSymptomMarks() else emptyMap()
+            DayEntry(marks, events, libido, symptoms)
         } catch (_: JSONException) {
             throw IOException("Could not read the diary entry")
         }
@@ -300,7 +314,25 @@ class ProfileStore(context: Context) {
             })
         }
         entry.libido?.let { json.put("libido", it.id) }
+        if (entry.symptomMarks.isNotEmpty()) {
+            json.put("symptom_marks", JSONObject().apply {
+                entry.symptomMarks.forEach { (symptom, mark) -> put(symptom.id, mark.id) }
+            })
+        }
         return json.toString()
+    }
+
+    private fun JSONObject.readSymptomMarks(): Map<DiarySymptom, SymptomMark> {
+        if (!has("symptom_marks")) return emptyMap()
+        val marks = getJSONObject("symptom_marks")
+        return buildMap {
+            for (id in marks.keys()) {
+                val symptom = DiarySymptom.entries.firstOrNull { it.id == id } ?: throw JSONException("Unknown symptom")
+                val status = marks.getString(id)
+                val mark = SymptomMark.entries.firstOrNull { it.id == status } ?: throw JSONException("Unknown symptom mark")
+                put(symptom, mark)
+            }
+        }
     }
 
     private fun JSONObject.readIntimacyEvents(): List<IntimacyEvent> {

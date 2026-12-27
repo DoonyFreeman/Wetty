@@ -12,10 +12,12 @@ import java.time.LocalDate
 internal class DiaryViewModel : ViewModel() {
     data class Editor(val date: LocalDate, val category: DiaryCategory, val text: String)
     data class IntimacyEditor(val date: LocalDate, val index: Int, val event: IntimacyEvent)
+    data class SymptomEditor(val date: LocalDate, val symptom: DiarySymptom? = null, val mark: SymptomMark? = null)
     data class Edit(val date: LocalDate, val entry: DayEntry)
 
     var editor by mutableStateOf<Editor?>(null)
     var intimacyEditor by mutableStateOf<IntimacyEditor?>(null)
+    var symptomEditor by mutableStateOf<SymptomEditor?>(null)
     var pending by mutableStateOf<Edit?>(null)
         private set
     var written by mutableStateOf<Edit?>(null)
@@ -36,6 +38,7 @@ internal class DiaryViewModel : ViewModel() {
     fun clear() {
         editor = null
         intimacyEditor = null
+        symptomEditor = null
         pending = null
         written = null
         moodErrorDay = null

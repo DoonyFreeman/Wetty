@@ -33,6 +33,7 @@ internal const val MAX_BACKUP_PASSWORD = 128
 private val magic = "WETTY".toByteArray(Charsets.US_ASCII)
 private const val legacyVersion = 1
 private const val intimacyVersion = 2
+private const val symptomVersion = 3
 private const val saltLength = 16
 private const val nonceLength = 12
 private const val tagBits = 128
@@ -46,7 +47,7 @@ internal fun WettyBackup.encrypt(password: CharArray): ByteArray {
     try {
         val header = ByteArray(headerLength).also(SecureRandom()::nextBytes)
         magic.copyInto(header)
-        header[magic.size] = intimacyVersion.toByte()
+        header[magic.size] = symptomVersion.toByte()
         return header + backupCipher(Cipher.ENCRYPT_MODE, header, password).doFinal(plaintext)
     } finally {
         plaintext.fill(0)
@@ -57,7 +58,7 @@ internal fun readWettyBackup(input: InputStream, password: CharArray, today: Loc
     val file = input.readBounded()
     if (file.size <= magic.size || !file.copyOf(magic.size).contentEquals(magic)) throw BackupFormatException()
     val version = file[magic.size].toInt()
-    if (version !in legacyVersion..intimacyVersion) throw BackupVersionException()
+    if (version !in legacyVersion..symptomVersion) throw BackupVersionException()
     if (file.size < headerLength + tagBits / Byte.SIZE_BITS) throw BackupFormatException()
 
     val plaintext = try {
@@ -153,6 +154,11 @@ private fun WettyBackup.encode(): ByteArray {
                         event.contraception.forEach { writeUTF(it.id) }
                     }
                     writeUTF(entry.libido?.id.orEmpty())
+                    writeCount(entry.symptomMarks.size, DiarySymptom.entries.size)
+                    for ((symptom, mark) in entry.symptomMarks) {
+                        writeUTF(symptom.id)
+                        writeUTF(mark.id)
+                    }
                 }
                 writeCount(bookmarks.size, maxBookmarks)
                 bookmarks.forEach(::writeUTF)
@@ -216,7 +222,16 @@ private fun decodeBackup(bytes: ByteArray, today: LocalDate, version: Int): Wett
                         val libido = if (version >= intimacyVersion) readText(32).takeIf { it.isNotEmpty() }?.let { id ->
                             Libido.entries.firstOrNull { it.id == id } ?: throw BackupFormatException()
                         } else null
-                        val entry = DayEntry(categories, events, libido)
+                        val symptoms = if (version >= symptomVersion) buildMap {
+                            repeat(readCount(DiarySymptom.entries.size)) {
+                                val symptomId = readText(32)
+                                val markId = readText(32)
+                                val symptom = DiarySymptom.entries.firstOrNull { it.id == symptomId } ?: throw BackupFormatException()
+                                val mark = SymptomMark.entries.firstOrNull { it.id == markId } ?: throw BackupFormatException()
+                                if (put(symptom, mark) != null) throw BackupFormatException()
+                            }
+                        } else emptyMap()
+                        val entry = DayEntry(categories, events, libido, symptoms)
                         if (entry.isEmpty || containsKey(date)) throw BackupFormatException()
                         put(date, entry)
                     }

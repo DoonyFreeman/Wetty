@@ -68,6 +68,7 @@ internal fun MainScreen(
     fun closeDiary() {
         diary.editor = null
         diary.intimacyEditor = null
+        diary.symptomEditor = null
         diary.written?.let(diary::acknowledge)
         diaryEpoch = null
     }
@@ -162,7 +163,7 @@ internal fun MainScreen(
                                 onPreviewingFuture = { previewingFuture = it }
                             )
                             MainTab.Analytics -> AnalyticsScreen(
-                                profile.periods, today, saving || adding, edit = ::editPeriod,
+                                store, profile.periods, today, saving || adding, edit = ::editPeriod,
                                 add = { addingPeriod = true; editorEpoch = today.toEpochDay() },
                                 export = onReport
                             )

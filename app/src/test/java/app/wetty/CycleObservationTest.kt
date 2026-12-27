@@ -7,6 +7,7 @@ import java.time.LocalDate
 class CycleObservationTest {
     private val first = LocalDate.of(2026, 6, 1)
     private fun day(offset: Long) = first.plusDays(offset)
+    private fun marked(symptom: DiarySymptom) = mapOf(symptom to SymptomMark.Present)
 
     @Test fun windowsUseOnlyLatestCompletedCyclesAndStayInsideTheirBounds() {
         val history = (0L..210L step 30).map { Period(day(it)) } + Period(day(212)) + Period(day(240))
@@ -20,32 +21,33 @@ class CycleObservationTest {
     @Test fun repeatedDaysCountOnceAndMissingCyclesAreExcluded() {
         val windows = (0L..150L step 30).map { cycle -> listOf(day(cycle + 25), day(cycle + 26)) }
         val symptoms = mapOf(
-            day(25) to setOf(DiarySymptom.Fatigue),
-            day(26) to setOf(DiarySymptom.Fatigue),
-            day(55) to setOf(DiarySymptom.Fatigue),
-            day(85) to setOf(DiarySymptom.Pain),
-            day(117) to setOf(DiarySymptom.Fatigue)
+            day(25) to marked(DiarySymptom.Fatigue),
+            day(26) to marked(DiarySymptom.Fatigue),
+            day(55) to marked(DiarySymptom.Fatigue),
+            day(85) to marked(DiarySymptom.Pain),
+            day(115) to mapOf(DiarySymptom.Fatigue to SymptomMark.Absent),
+            day(117) to marked(DiarySymptom.Fatigue)
         )
         val observation = findObservation(windows, symptoms)!!
         assertEquals(DiarySymptom.Fatigue, observation.symptom)
         assertEquals(2, observation.matchingCycles)
-        assertEquals(3, observation.recordedCycles)
+        assertEquals(4, observation.recordedCycles)
         assertEquals(day(25), observation.start)
-        assertEquals(day(85), observation.end)
+        assertEquals(day(115), observation.end)
         assertEquals(listOf(day(55), day(26), day(25)), observation.dates)
     }
 
     @Test fun noObservationFromOneRecordedCycleOrUnrelatedDates() {
         val windows = listOf(listOf(day(28)), listOf(day(58)), listOf(day(88)))
         assertNull(findObservation(windows, mapOf(
-            day(28) to setOf(DiarySymptom.Fatigue),
-            day(58) to setOf(DiarySymptom.Fatigue),
-            day(89) to setOf(DiarySymptom.Fatigue)
+            day(28) to marked(DiarySymptom.Fatigue),
+            day(58) to marked(DiarySymptom.Fatigue),
+            day(89) to marked(DiarySymptom.Fatigue)
         )))
         assertNull(findObservation(windows, mapOf(
-            day(28) to setOf(DiarySymptom.Fatigue),
-            day(58) to setOf(DiarySymptom.Headache),
-            day(88) to setOf(DiarySymptom.Bloating)
+            day(28) to marked(DiarySymptom.Fatigue),
+            day(58) to marked(DiarySymptom.Headache),
+            day(88) to marked(DiarySymptom.Bloating)
         )))
     }
 }
