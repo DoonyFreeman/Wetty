@@ -37,9 +37,12 @@ fun Modifier.glass() = clip(RoundedCornerShape(30.dp))
     .border(1.5.dp, Color.White, RoundedCornerShape(30.dp))
 
 @Composable
-internal fun Modifier.roseFramedGlass(): Modifier = shadow(
-    7.dp, RoundedCornerShape(30.dp), spotColor = Berry.copy(alpha = .26f)
-).glass().border(
-    3.dp, Brush.linearGradient(listOf(Color.White, Color(0xFFFDD8ED), Color(0xFFF2DDFC), Color.White)),
-    RoundedCornerShape(30.dp)
-)
+internal fun Modifier.roseFramedGlass(opaque: Boolean = false): Modifier {
+    val shape = RoundedCornerShape(30.dp)
+    return shadow(7.dp, shape, spotColor = Berry.copy(alpha = .26f))
+        .then(if (opaque) Modifier.background(Color.White, shape) else Modifier)
+        .glass().border(
+            3.dp, Brush.linearGradient(listOf(Color.White, Color(0xFFFDD8ED), Color(0xFFF2DDFC), Color.White)),
+            shape
+        )
+}

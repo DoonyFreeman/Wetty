@@ -151,13 +151,13 @@ internal fun MainScreen(
                                 canBlink = !adding && editorEpoch == null,
                                 onSelectDate = ::selectDate,
                                 onOpenCalendar = ::openCalendar,
-                                onMark = ::editPeriod, onSettings = { settings = SettingsPage.Groups }
+                                onMark = ::editPeriod, onOpenDiary = { openDiary(null, it) }, onSettings = { settings = SettingsPage.Groups }
                             )
                             MainTab.Calendar -> CalendarScreen(
                                 store, profile, today, selected, forecast, enabled = !saving && !adding,
                                 initialPreview = calendarPreviewEpoch?.let(LocalDate::ofEpochDay),
                                 onSelectDate = ::selectDate, onEditPeriod = ::editPeriod,
-                                onOpenDiary = { openDiary(null) },
+                                onOpenDiary = { openDiary(null, it) },
                                 onPreviewingFuture = { previewingFuture = it }
                             )
                             MainTab.Analytics -> AnalyticsScreen(

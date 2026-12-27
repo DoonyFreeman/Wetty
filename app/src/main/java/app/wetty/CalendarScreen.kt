@@ -1,22 +1,15 @@
 package app.wetty
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
@@ -35,7 +28,7 @@ internal fun CalendarScreen(
     initialPreview: LocalDate?,
     onSelectDate: (LocalDate) -> Unit,
     onEditPeriod: (LocalDate) -> Unit,
-    onOpenDiary: () -> Unit,
+    onOpenDiary: (LocalDate) -> Unit,
     onPreviewingFuture: (Boolean) -> Unit
 ) {
     val forecastEntry = initialPreview?.takeIf { it > today && forecast?.estimateOn(it) != null }
@@ -124,7 +117,7 @@ private fun CalendarMonth(
     onMonthChange: (YearMonth) -> Unit,
     onSelectDate: (LocalDate) -> Unit,
     onEditPeriod: (LocalDate) -> Unit,
-    onOpenDiary: () -> Unit
+    onOpenDiary: (LocalDate) -> Unit
 ) {
     var monthRetry by remember { mutableIntStateOf(0) }
     var intimacyDates by remember(month, today, monthRetry) { mutableStateOf(emptySet<LocalDate>()) }
@@ -136,8 +129,6 @@ private fun CalendarMonth(
             monthFailed = true
         }
     }
-    val period = profile.periods.firstOrNull { it.recordedDaysWithin(selected, selected) != null }
-    val estimate = forecast?.estimateOn(selected)
     val showsPeriod = forecast?.period?.let { it.start <= month.atEndOfMonth() && it.endInclusive >= month.atDay(1) } == true
     val showsFertile = forecast?.fertile?.let { it.start <= month.atEndOfMonth() && it.endInclusive >= month.atDay(1) } == true
 
@@ -168,6 +159,10 @@ private fun CalendarMonth(
         if (monthFailed) {
             TextButton(onClick = { monthRetry++ }, enabled = enabled) { Label("Повторить загрузку отметок месяца", 14, true, Berry) }
         }
+        if (selected > today || month <= YearMonth.from(today)) {
+            CalendarDayCard(store, selected, today, profile.dayOn(selected),
+                profile.periods.cycleDate(selected, forecast), enabled, onEditPeriod, onOpenDiary)
+        }
         if (showsPeriod || showsFertile) {
             Box(Modifier.padding(horizontal = 8.dp)) {
                 Label(forecastNotice, 14)
@@ -177,22 +172,6 @@ private fun CalendarMonth(
                 Label(forecastUnavailable, 14)
             }
         }
-        if (selected > today) {
-            Column(
-                Modifier.fillMaxWidth().roseFramedGlass().padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
-            ) {
-                Label(selected.format(fullDate).replaceFirstChar { it.uppercase() }, 22, true)
-                estimate?.let { Label(it.title, 15, true) }
-                Label("Запись можно добавить, когда наступит этот день.", 15)
-            }
-        } else if (month <= YearMonth.from(today)) {
-            CalendarDaySheet(
-                store, selected, profile.dayOn(selected), period, estimate, enabled,
-                onEditPeriod = { onEditPeriod(period?.start ?: selected) },
-                onOpenDiary = onOpenDiary
-            )
-        }
     }
 }
 
@@ -201,98 +180,5 @@ private fun CalendarLegendBand(band: CalendarBand, title: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         CalendarBandMarker(band)
         Label(title, 14)
-    }
-}
-
-@Composable
-private fun CalendarDaySheet(
-    store: ProfileStore,
-    date: LocalDate,
-    cycleDay: Long?,
-    period: Period?,
-    estimate: CalendarEstimate?,
-    enabled: Boolean,
-    onEditPeriod: () -> Unit,
-    onOpenDiary: () -> Unit
-) {
-    var expanded by rememberSaveable { mutableStateOf(true) }
-    Column(Modifier.fillMaxWidth().roseFramedGlass()) {
-        Row(
-            Modifier.fillMaxWidth().toggleable(expanded, enabled = enabled, role = Role.Button) { expanded = it }
-                .semantics { stateDescription = if (expanded) "Карточка раскрыта" else "Карточка свёрнута" }
-                .heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Label(date.format(fullDate).replaceFirstChar { it.uppercase() }, 22, true)
-                Label(if (cycleDay == null) "Нет данных о дне цикла" else "$cycleDay-й день цикла", 15)
-                val periodDetail = when {
-                    period?.start == date -> "Начало месячных"
-                    period?.end == date -> "Окончание месячных"
-                    period != null -> "Месячные"
-                    else -> estimate?.title
-                }
-                if (periodDetail != null) Label(periodDetail, 15, true)
-            }
-            Icon(
-                painterResource(R.drawable.ic_settings_chevron), null,
-                Modifier.size(18.dp).graphicsLayer { rotationZ = if (expanded) -90f else 90f },
-                tint = Plum
-            )
-        }
-        AnimatedVisibility(visible = expanded, enter = fadeIn(tween(130)), exit = fadeOut(tween(90))) {
-            CalendarDayDetails(store, date, period, enabled && expanded, onEditPeriod, onOpenDiary)
-        }
-    }
-}
-
-@Composable
-private fun CalendarDayDetails(
-    store: ProfileStore,
-    date: LocalDate,
-    period: Period?,
-    enabled: Boolean,
-    onEditPeriod: () -> Unit,
-    onOpenDiary: () -> Unit
-) {
-    var retry by remember { mutableIntStateOf(0) }
-    var entry by remember(date, retry) { mutableStateOf<DayEntry?>(null) }
-    var failed by remember(date, retry) { mutableStateOf(false) }
-    LaunchedEffect(store, date, retry) {
-        try {
-            entry = store.diary(date)
-        } catch (_: IOException) {
-            failed = true
-        }
-    }
-    Column(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Box(Modifier.semantics { heading() }) { Label("Мои отметки", 19, true) }
-                val badges = entry?.summaryBadges
-                when {
-                    failed -> {
-                        Label("Не удалось загрузить отметки.", 15)
-                        TextButton(onClick = { retry++ }, enabled = enabled) { Label("Повторить", 14, true, Berry) }
-                    }
-                    badges == null -> Label("Загружаем отметки…", 15)
-                    badges.isEmpty() -> Label("За этот день пока нет отметок", 15)
-                    else -> DiaryBadges(badges)
-                }
-            }
-            Image(painterResource(R.drawable.wetty_today), null, Modifier.size(66.dp))
-        }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(onClick = onOpenDiary, enabled = enabled) {
-                Label(if (entry?.entries?.isEmpty() == true) "+ Добавить отметку" else "Открыть дневник", 15, true, Berry)
-            }
-            TextButton(onClick = onEditPeriod, enabled = enabled) {
-                Label(if (period == null) "Отметить месячные" else "Изменить даты", 15, true, Berry)
-            }
-        }
     }
 }

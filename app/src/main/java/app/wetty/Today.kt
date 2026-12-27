@@ -1,6 +1,5 @@
 package app.wetty
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -13,16 +12,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.layout.LayoutBoundsHolder
 import androidx.compose.ui.layout.layoutBounds
 import androidx.compose.ui.res.painterResource
@@ -53,12 +48,18 @@ internal fun Today(
     onSelectDate: (LocalDate) -> Unit,
     onOpenCalendar: (LocalDate) -> Unit,
     onMark: (LocalDate) -> Unit,
+    onOpenDiary: (LocalDate) -> Unit,
     onSettings: () -> Unit
 ) {
     val viewport = remember { LayoutBoundsHolder() }
+    var showCycleDetails by rememberSaveable { mutableStateOf(false) }
     val lastStart = profile.lastStart
     val starts = remember(profile.periods) { profile.periods.mapTo(mutableSetOf()) { it.start } }
-    val recordedPeriod = profile.periods.firstOrNull { it.recordedDaysWithin(selected, selected) != null }
+    val cycleDate = profile.periods.cycleDate(selected, forecast)
+    val recordedPeriod = cycleDate.recorded
+    val window = remember(profile.periods, selected, today, forecast) {
+        profile.periods.cycleDialWindow(selected, today, forecast)
+    }
     val cycleDay = profile.dayOn(selected)
     val expectedStart = forecast?.period?.start
         ?.takeIf { selected == today && recordedPeriod == null && it > today }
@@ -97,19 +98,37 @@ internal fun Today(
         }
 
         Spacer(Modifier.height(12.dp))
-        CycleCircle(
+        TodayCycleDial(
+            window, profile.periods, forecast, selected,
             day = recordedPeriod?.let { ChronoUnit.DAYS.between(it.start, selected) + 1 } ?: cycleDay,
             periodDay = recordedPeriod != null,
             countdown = expectedStart?.let { ChronoUnit.DAYS.between(today, it) },
-            recorded = lastStart != null, viewport = viewport,
-            canBlink = canBlink && profile.preferences.animateWetty
+            viewport = viewport,
+            canBlink = canBlink && !showCycleDetails && profile.preferences.animateWetty,
+            enabled = !saving,
+            onSelectDate = { date ->
+                if (date <= today) onSelectDate(date)
+                else if (forecast?.estimateOn(date) != null) onOpenCalendar(date)
+            },
+            onDetails = { showCycleDetails = true }
         )
-        Spacer(Modifier.height(8.dp))
-        Label(selected.format(fullDate), 17, true)
-        if (cycleDay != null && (recordedPeriod != null || expectedStart != null)) {
-            Label("$cycleDay-й день цикла", 15)
+        TextButton(
+            onClick = { showCycleDetails = true }, enabled = !saving,
+            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Label(selected.format(fullDate), 17, true)
+                    Icon(painterResource(R.drawable.ic_settings_chevron), "О цикле",
+                        Modifier.size(14.dp), tint = Berry)
+                }
+                if (cycleDay != null && (recordedPeriod != null || expectedStart != null)) {
+                    Label(listOfNotNull("$cycleDay-й день цикла", cycleDate.title(selected)).joinToString(" · "), 15)
+                } else {
+                    cycleDate.title(selected)?.let { Label(it, 15, color = Berry) }
+                }
+            }
         }
-        Spacer(Modifier.height(12.dp))
         RoseButton(
             if (recordedPeriod != null) "Изменить даты месячных" else "Отметить месячные",
             Modifier.fillMaxWidth(.94f),
@@ -133,6 +152,19 @@ internal fun Today(
         }
     }
 
+    if (showCycleDetails) {
+        CycleDayDialog(
+            store, selected, today, cycleDay, cycleDate, window,
+            forecastEnabled = profile.preferences.calendarForecast,
+            hasForecast = forecast != null,
+            onSelectDate = onSelectDate,
+            onClose = { showCycleDetails = false },
+            onOpenDiary = {
+                showCycleDetails = false
+                onOpenDiary(selected)
+            }
+        )
+    }
 }
 
 @Composable
@@ -289,75 +321,6 @@ private fun TodayWeek(
                         if (date in starts) foreground else Color.Transparent, Capsule
                     )
                 )
-            }
-        }
-    }
-}
-
-@Composable
-private fun CycleCircle(
-    day: Long?,
-    periodDay: Boolean,
-    countdown: Long?,
-    recorded: Boolean,
-    viewport: LayoutBoundsHolder,
-    canBlink: Boolean
-) {
-    BoxWithConstraints(Modifier.widthIn(max = 350.dp).fillMaxWidth(.94f)) {
-        val diameter = maxWidth
-        Column(
-            Modifier.fillMaxWidth().heightIn(min = diameter),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Canvas(Modifier.matchParentSize().semantics { hideFromAccessibility() }) {
-                    val radius = size.minDimension * .464f
-                    val halo = Brush.radialGradient(
-                        listOf(Color(0xFFFFD8E6), Color(0xFFFFE9ED), Color.Transparent),
-                        center, radius * 1.15f
-                    )
-                    drawCircle(halo, radius * 1.15f)
-
-                    val count = 60
-                    val dashWidth = radius * .089f
-                    val dashHeight = radius * .075f
-                    val corner = CornerRadius(dashHeight * .24f)
-                    repeat(count) { index ->
-                        val color = if (index < count / 2) {
-                            lerp(Color(0xFFFFB6D1), Color(0xFFF7D6BA), index / 30f)
-                        } else {
-                            lerp(Color(0xFFD9C6F0), Color(0xFFFBB2D1), (index - 30) / 30f)
-                        }
-                        rotate(360f * index / count) {
-                            val topLeft = Offset(center.x - dashWidth / 2, center.y - radius - dashHeight / 2)
-                            drawRoundRect(Color.White.copy(alpha = .84f), topLeft, Size(dashWidth, dashHeight), corner)
-                            val edge = radius * .007f
-                            drawRoundRect(
-                                color, topLeft + Offset(edge, edge),
-                                Size(dashWidth - edge * 2, dashHeight - edge * 2), corner
-                            )
-                        }
-                    }
-                }
-                Column(
-                    Modifier.fillMaxWidth(.72f).heightIn(min = diameter).padding(
-                        top = diameter * .07f, bottom = diameter * .09f
-                    ),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    TodayWetty(canBlink, viewport, Modifier.size(diameter * .60f))
-                    if (countdown != null) {
-                        Label("До месячных", 17, true)
-                        Label("≈ ${daysLabel(countdown)}", 32, true, Berry)
-                    } else if (day != null) {
-                        Label(if (periodDay) "День месячных" else "День цикла", 18, true)
-                        Label(day.toString(), 44, true, Berry)
-                    } else {
-                        Label(if (recorded) "До отмеченного начала" else "Дата начала не указана", 18, true)
-                    }
-                }
             }
         }
     }
