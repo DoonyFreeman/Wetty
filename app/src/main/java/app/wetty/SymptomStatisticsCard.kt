@@ -8,37 +8,31 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.TextButton
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.flow.catch
-import java.io.IOException
 import java.time.LocalDate
 
 @Composable
 internal fun SymptomAnalyticsCards(
-    store: ProfileStore,
+    analytics: SymptomAnalytics?,
+    failed: Boolean,
     today: LocalDate,
-    range: AnalyticsRange
+    range: AnalyticsRange,
+    expandedId: String?,
+    onExpandedChange: (String?) -> Unit,
+    onRetry: () -> Unit,
+    openDiary: (LocalDate) -> Unit
 ) {
-    var retry by remember { mutableIntStateOf(0) }
-    var analytics by remember(store, today, range, retry) { mutableStateOf<SymptomAnalytics?>(null) }
-    var failed by remember(store, today, range, retry) { mutableStateOf(false) }
-    LaunchedEffect(store, today, range, retry) {
-        store.observeSymptomAnalytics(range, today).catch {
-            if (it !is IOException) throw it
-            failed = true
-        }.collect { analytics = it }
+    if (!failed && analytics != null) {
+        SymptomObservationsCard(
+            analytics.observations, analytics.completedWindows, expandedId, onExpandedChange, openDiary
+        )
     }
-
-    val data = analytics
-    if (!failed && data != null) {
-        SymptomObservationsCard(data.observations, data.completedWindows, range)
-    }
-    val current = data?.statistics
+    val current = analytics?.statistics
 
     Column(
         Modifier.fillMaxWidth().roseFramedGlass().padding(15.dp),
@@ -49,7 +43,7 @@ internal fun SymptomAnalyticsCards(
         when {
             failed -> {
                 Label("Не удалось загрузить отметки о симптомах.", 15)
-                TextButton(onClick = { retry++ }) { Label("Повторить", 15, true, Berry) }
+                TextButton(onClick = onRetry) { Label("Повторить", 15, true, Berry) }
             }
             current == null -> CircularProgressIndicator(Modifier.padding(6.dp))
             current.recordedDays == 0 -> Label("За выбранный период нет отметок о симптомах.", 15)

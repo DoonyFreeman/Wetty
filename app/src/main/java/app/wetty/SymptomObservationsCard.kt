@@ -1,28 +1,35 @@
 package app.wetty
 
+import androidx.compose.foundation.clickable
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.TextButton
-import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import java.time.LocalDate
 
 @Composable
 internal fun SymptomObservationsCard(
     observations: List<CycleObservation>,
     completedWindows: Int,
-    range: AnalyticsRange
+    expandedId: String?,
+    onExpandedChange: (String?) -> Unit,
+    openDiary: (LocalDate) -> Unit
 ) {
-    var expandedId by rememberSaveable(range) { mutableStateOf<String?>(null) }
     Column(
         Modifier.fillMaxWidth().roseFramedGlass().padding(15.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp)
@@ -48,13 +55,26 @@ internal fun SymptomObservationsCard(
                     )
                     val expanded = expandedId == observation.symptom.id
                     val action = if (expanded) "Скрыть даты" else "Показать даты"
-                    TextButton(onClick = { expandedId = if (expanded) null else observation.symptom.id }) {
+                    TextButton(onClick = { onExpandedChange(if (expanded) null else observation.symptom.id) }) {
                         Box(Modifier.clearAndSetSemantics { contentDescription = "$action · ${observation.symptom.title}" }) {
                             Label(action, 14, true, Berry)
                         }
                     }
                     if (expanded) {
-                        EditorialText(observation.dates.joinToString(", ") { it.format(fullDate) }, 14)
+                        for (date in observation.dates) {
+                            val label = date.format(fullDate)
+                            Row(
+                                Modifier.fillMaxWidth().glass()
+                                    .clickable(role = Role.Button) { openDiary(date) }
+                                    .clearAndSetSemantics { contentDescription = "Открыть дневник за $label" }
+                                    .heightIn(min = 48.dp)
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                EditorialText(label, 16, Modifier.weight(1f), bold = true, color = Berry)
+                                Label("›", 22, true, Berry)
+                            }
+                        }
                     }
                 }
             }

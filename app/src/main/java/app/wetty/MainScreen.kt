@@ -165,7 +165,8 @@ internal fun MainScreen(
                             MainTab.Analytics -> AnalyticsScreen(
                                 store, profile.periods, today, saving || adding, edit = ::editPeriod,
                                 add = { addingPeriod = true; editorEpoch = today.toEpochDay() },
-                                export = onReport
+                                export = onReport,
+                                openDiary = { date -> openDiary(DiaryCategory.Symptoms, date) }
                             )
                             MainTab.ForYou -> ForYouScreen(store, profile.periods, today, adding) { date ->
                                 openDiary(DiaryCategory.Symptoms, date)

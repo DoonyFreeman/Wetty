@@ -11,6 +11,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -29,6 +30,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.LayoutDirection
+import kotlinx.coroutines.flow.catch
+import java.io.IOException
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -86,14 +89,35 @@ internal fun AnalyticsScreen(
     saving: Boolean,
     edit: (LocalDate) -> Unit,
     add: () -> Unit,
-    export: (AnalyticsRange) -> Unit
+    export: (AnalyticsRange) -> Unit,
+    openDiary: (LocalDate) -> Unit
 ) {
     var range by rememberSaveable { mutableStateOf(AnalyticsRange.HalfYear) }
     var shownRows by rememberSaveable(range) { mutableIntStateOf(3) }
+    var expandedSymptomId by rememberSaveable(range) { mutableStateOf<String?>(null) }
+    val scroll = rememberScrollState()
+    var retrySymptoms by remember { mutableIntStateOf(0) }
+    var symptoms by remember(store, today, range, retrySymptoms) { mutableStateOf<SymptomAnalytics?>(null) }
+    var symptomsFailed by remember(store, today, range, retrySymptoms) { mutableStateOf(false) }
+    LaunchedEffect(store, today, range, retrySymptoms) {
+        store.observeSymptomAnalytics(range, today).catch {
+            if (it !is IOException) throw it
+            symptomsFailed = true
+        }.collect { symptoms = it }
+    }
+
+    // A shorter loading layout would clamp the saved scroll offset before the dates return.
+    if (symptoms == null && !symptomsFailed && scroll.value > 0) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+        }
+        return
+    }
+
     val cycles = remember(periods, today, range) { periods.completedCycles(today, range) }
     val current = periods.lastOrNull { it.start <= today }
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+        Modifier.fillMaxSize().verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         FlowRow(
@@ -126,7 +150,12 @@ internal fun AnalyticsScreen(
                 Label("Завершённые циклы · $count", 13)
             }
         }
-        SymptomAnalyticsCards(store, today, range)
+        SymptomAnalyticsCards(
+            symptoms, symptomsFailed, today, range, expandedSymptomId,
+            onExpandedChange = { expandedSymptomId = it },
+            onRetry = { retrySymptoms++ },
+            openDiary = openDiary
+        )
         Column(Modifier.fillMaxWidth().roseFramedGlass().padding(horizontal = 15.dp, vertical = 10.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween) {
