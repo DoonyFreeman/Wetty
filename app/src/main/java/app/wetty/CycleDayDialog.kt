@@ -112,7 +112,9 @@ internal fun DayMarks(store: ProfileStore, date: LocalDate, enabled: Boolean) {
                 TextButton(onClick = { retry++ }, enabled = enabled) { Label("Повторить", 14, true, Berry) }
             }
             badges == null -> EditorialText("Загружаем отметки…", 15)
-            badges.isEmpty() -> EditorialText("За этот день пока нет отметок", 15)
+            badges.isEmpty() -> EditorialText(
+                if (entry?.isEmpty == false) "Есть запись в дневнике" else "За этот день пока нет отметок", 15
+            )
             else -> DiaryBadges(badges)
         }
     }

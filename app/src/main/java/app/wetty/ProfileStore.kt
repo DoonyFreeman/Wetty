@@ -220,12 +220,22 @@ class ProfileStore(context: Context) {
     private fun readDiary(raw: String, categories: Iterable<DiaryCategory> = DiaryCategory.entries): DayEntry =
         try {
             val json = JSONObject(raw)
-            DayEntry(buildMap {
+            val marks = buildMap {
                 for (category in categories) {
                     if (!json.has(category.name)) continue
                     put(category, json.readMarks(category))
                 }
-            })
+            }
+            val includeIntimacy = DiaryCategory.Intimacy in categories
+            val events = if (includeIntimacy) json.readIntimacyEvents() else emptyList()
+            if (events.size == MAX_INTIMACY_EVENTS_PER_DAY && DiaryCategory.Intimacy in marks) {
+                throw JSONException("Too many intimacy events")
+            }
+            val libido = if (includeIntimacy && json.has("libido")) {
+                val id = json.getString("libido")
+                Libido.entries.firstOrNull { it.id == id } ?: throw JSONException("Unknown libido")
+            } else null
+            DayEntry(marks, events, libido)
         } catch (_: JSONException) {
             throw IOException("Could not read the diary entry")
         }
@@ -239,7 +249,10 @@ class ProfileStore(context: Context) {
                 for (day in 1..lastDate.dayOfMonth) {
                     val date = month.atDay(day)
                     val raw = prefs[diaryKey(date)] ?: continue
-                    if (JSONObject(raw).readMarks(DiaryCategory.Intimacy).isNotEmpty()) add(date)
+                    val json = JSONObject(raw)
+                    if (json.readMarks(DiaryCategory.Intimacy).isNotEmpty() ||
+                        json.optJSONArray("intimacy_events")?.length()?.let { it > 0 } == true
+                    ) add(date)
                 }
             }
         } catch (_: JSONException) {
@@ -270,7 +283,7 @@ class ProfileStore(context: Context) {
         val saved = store.edit { prefs ->
             if (prefs[complete] == null) throw IOException("Profile is unavailable")
             val entry = update(prefs[key])
-            if (entry.entries.isEmpty()) prefs.remove(key) else prefs[key] = encodeDiary(entry)
+            if (entry.isEmpty) prefs.remove(key) else prefs[key] = encodeDiary(entry)
         }
         if (saved[key] != null && date == LocalDate.now()) DiaryReminder.dismiss(app)
     }
@@ -278,7 +291,29 @@ class ProfileStore(context: Context) {
     private fun encodeDiary(entry: DayEntry): String {
         val json = JSONObject()
         entry.entries.forEach { (category, values) -> json.put(category.name, JSONArray(values)) }
+        if (entry.intimacyEvents.isNotEmpty()) {
+            json.put("intimacy_events", JSONArray().apply {
+                entry.intimacyEvents.forEach { event ->
+                    put(JSONObject().put("condom", event.condom.id)
+                        .put("methods", JSONArray(event.contraception.map { it.id })))
+                }
+            })
+        }
+        entry.libido?.let { json.put("libido", it.id) }
         return json.toString()
+    }
+
+    private fun JSONObject.readIntimacyEvents(): List<IntimacyEvent> {
+        if (!has("intimacy_events")) return emptyList()
+        val events = getJSONArray("intimacy_events")
+        if (events.length() > MAX_INTIMACY_EVENTS_PER_DAY) throw JSONException("Too many intimacy events")
+        return List(events.length()) { index ->
+            val event = events.getJSONObject(index)
+            val methods = event.getJSONArray("methods")
+            if (methods.length() > Contraception.entries.size) throw JSONException("Too many methods")
+            IntimacyEvent.fromIds(event.getString("condom"), List(methods.length()) { methods.getString(it) })
+                ?: throw JSONException("Invalid intimacy event")
+        }
     }
 
     private fun diaryKey(date: LocalDate) = stringPreferencesKey(diaryPrefix + date.toEpochDay())

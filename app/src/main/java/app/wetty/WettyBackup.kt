@@ -31,7 +31,8 @@ internal const val MIN_BACKUP_PASSWORD = 12
 internal const val MAX_BACKUP_PASSWORD = 128
 
 private val magic = "WETTY".toByteArray(Charsets.US_ASCII)
-private const val version = 1
+private const val legacyVersion = 1
+private const val intimacyVersion = 2
 private const val saltLength = 16
 private const val nonceLength = 12
 private const val tagBits = 128
@@ -45,7 +46,7 @@ internal fun WettyBackup.encrypt(password: CharArray): ByteArray {
     try {
         val header = ByteArray(headerLength).also(SecureRandom()::nextBytes)
         magic.copyInto(header)
-        header[magic.size] = version.toByte()
+        header[magic.size] = intimacyVersion.toByte()
         return header + backupCipher(Cipher.ENCRYPT_MODE, header, password).doFinal(plaintext)
     } finally {
         plaintext.fill(0)
@@ -55,7 +56,8 @@ internal fun WettyBackup.encrypt(password: CharArray): ByteArray {
 internal fun readWettyBackup(input: InputStream, password: CharArray, today: LocalDate): WettyBackup {
     val file = input.readBounded()
     if (file.size <= magic.size || !file.copyOf(magic.size).contentEquals(magic)) throw BackupFormatException()
-    if (file[magic.size].toInt() != version) throw BackupVersionException()
+    val version = file[magic.size].toInt()
+    if (version !in legacyVersion..intimacyVersion) throw BackupVersionException()
     if (file.size < headerLength + tagBits / Byte.SIZE_BITS) throw BackupFormatException()
 
     val plaintext = try {
@@ -65,7 +67,7 @@ internal fun readWettyBackup(input: InputStream, password: CharArray, today: Loc
         throw BackupAuthenticationException()
     }
     try {
-        return decodeBackup(plaintext, today)
+        return decodeBackup(plaintext, today, version)
     } finally {
         plaintext.fill(0)
     }
@@ -144,6 +146,13 @@ private fun WettyBackup.encode(): ByteArray {
                         writeCount(marks.size, maxDates)
                         marks.forEach(::writeUTF)
                     }
+                    writeCount(entry.intimacyEvents.size, MAX_INTIMACY_EVENTS_PER_DAY)
+                    for (event in entry.intimacyEvents) {
+                        writeUTF(event.condom.id)
+                        writeCount(event.contraception.size, Contraception.entries.size)
+                        event.contraception.forEach { writeUTF(it.id) }
+                    }
+                    writeUTF(entry.libido?.id.orEmpty())
                 }
                 writeCount(bookmarks.size, maxBookmarks)
                 bookmarks.forEach(::writeUTF)
@@ -160,7 +169,7 @@ private fun DataOutputStream.writeCount(count: Int, maximum: Int) {
     writeInt(count)
 }
 
-private fun decodeBackup(bytes: ByteArray, today: LocalDate): WettyBackup =
+private fun decodeBackup(bytes: ByteArray, today: LocalDate, version: Int): WettyBackup =
     try {
         DataInputStream(ByteArrayInputStream(bytes)).use { input ->
             with(input) {
@@ -186,7 +195,7 @@ private fun decodeBackup(bytes: ByteArray, today: LocalDate): WettyBackup =
                 val diary = buildMap {
                     repeat(readCount(maxDates)) {
                         val date = readDate(today)
-                        val entry = DayEntry(buildMap {
+                        val categories = buildMap {
                             repeat(readCount(DiaryCategory.entries.size)) {
                                 val key = readText(32)
                                 val category = DiaryCategory.entries.firstOrNull { it.name == key } ?: throw BackupFormatException()
@@ -194,8 +203,21 @@ private fun decodeBackup(bytes: ByteArray, today: LocalDate): WettyBackup =
                                 if (marks.isEmpty() || containsKey(category)) throw BackupFormatException()
                                 put(category, marks)
                             }
-                        })
-                        if (entry.entries.isEmpty() || containsKey(date)) throw BackupFormatException()
+                        }
+                        val events = if (version >= intimacyVersion) {
+                            val maxEvents = MAX_INTIMACY_EVENTS_PER_DAY -
+                                if (DiaryCategory.Intimacy in categories) 1 else 0
+                            List(readCount(maxEvents)) {
+                                val condom = readText(32)
+                                val methods = List(readCount(Contraception.entries.size)) { readText(32) }
+                                IntimacyEvent.fromIds(condom, methods) ?: throw BackupFormatException()
+                            }
+                        } else emptyList()
+                        val libido = if (version >= intimacyVersion) readText(32).takeIf { it.isNotEmpty() }?.let { id ->
+                            Libido.entries.firstOrNull { it.id == id } ?: throw BackupFormatException()
+                        } else null
+                        val entry = DayEntry(categories, events, libido)
+                        if (entry.isEmpty || containsKey(date)) throw BackupFormatException()
                         put(date, entry)
                     }
                 }

@@ -11,8 +11,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -75,7 +73,7 @@ internal fun DiaryScreen(
     var initialScroll by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(list, entry != null) {
         if (entry != null && !initialScroll) {
-            initialCategory?.takeIf { it.ordinal > 1 }?.let { list.scrollToItem(it.ordinal + 1) }
+            initialCategory?.takeIf { it.ordinal >= DiaryCategory.Intimacy.ordinal }?.let { list.scrollToItem(it.ordinal + 1) }
             initialScroll = true
         }
     }
@@ -97,7 +95,7 @@ internal fun DiaryScreen(
             val status = when {
                 saving -> "Сохраняем…"
                 pending != null -> "Ошибка записи"
-                shown?.entries?.isNotEmpty() == true -> "✓ Сохранено"
+                shown?.isEmpty == false -> "✓ Сохранено"
                 else -> null
             }
             status?.let {
@@ -146,23 +144,18 @@ internal fun DiaryScreen(
                             DiaryCategory.Mood -> DiaryMoodChoices(shown[category], enabled) { name ->
                                 save(shown.toggle(category, name))
                             }
-                            DiaryCategory.Symptoms, DiaryCategory.Intimacy -> FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(7.dp)
-                            ) {
-                                val options = if (category == DiaryCategory.Symptoms) symptoms else listOf("Близость")
-                                options.forEach { name ->
-                                    val selected = name in shown[category]
-                                    FilterChip(
-                                        selected = selected, enabled = enabled,
-                                        onClick = { save(shown.toggle(category, name)) },
-                                        label = { Label(name, 14, selected, if (selected && enabled) Color.White else Plum) },
-                                        shape = Capsule,
-                                        colors = FilterChipDefaults.filterChipColors(
-                                            containerColor = Color(0xFFFCE4EE), selectedContainerColor = Berry
-                                        )
-                                    )
-                                }
-                            }
+                            DiaryCategory.Symptoms -> DiaryChoices(
+                                symptoms, enabled, { it in shown[category] }, { it }
+                            ) { name -> save(shown.toggle(category, name)) }
+                            DiaryCategory.Intimacy -> IntimacySection(
+                                shown, enabled,
+                                onMark = { save(shown.copy(intimacyEvents = shown.intimacyEvents + IntimacyEvent())) },
+                                onEdit = { index ->
+                                    val event = shown.recordedIntimacy[index]
+                                    diary.intimacyEditor = DiaryViewModel.IntimacyEditor(date, index, event)
+                                },
+                                onLibido = { save(shown.copy(libido = it)) }
+                            )
                             DiaryCategory.Medication, DiaryCategory.Metrics -> {
                                 val values = shown[category]
                                 values.forEachIndexed { index, value ->
@@ -197,6 +190,23 @@ internal fun DiaryScreen(
                 }
             }
         }
+    }
+
+    val intimacyEditor = diary.intimacyEditor?.takeIf { it.date == date }
+    if (intimacyEditor != null && shown != null) {
+        IntimacyEditorDialog(
+            event = intimacyEditor.event,
+            onChange = { diary.intimacyEditor = intimacyEditor.copy(event = it) },
+            onDismiss = { diary.intimacyEditor = null },
+            onSave = {
+                diary.intimacyEditor = null
+                save(shown.editIntimacyEvent(intimacyEditor.index, intimacyEditor.event))
+            },
+            onRemove = {
+                diary.intimacyEditor = null
+                save(shown.editIntimacyEvent(intimacyEditor.index, null))
+            }
+        )
     }
 
     val editor = diary.editor?.takeIf { it.date == date }
@@ -238,7 +248,7 @@ internal fun DiaryMoodChoices(selected: List<String>, enabled: Boolean, onToggle
 
 @Composable
 private fun DiarySummary(entry: DayEntry) {
-    val badges = entry.summaryBadges
+    val badges = entry.summaryBadges + listOfNotNull("Либидо".takeIf { entry.libido != null })
     Box(Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().padding(top = 14.dp).glass().padding(16.dp)) {
             Label("Мои отметки", 21, true)

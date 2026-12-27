@@ -56,6 +56,22 @@ class CycleReportTest {
     }
 
     @Test
+    fun modernIntimacyReportsOnlyTheDayAndRequiresOptIn() {
+        val diary = mapOf(
+            today.minusDays(1) to DayEntry(libido = Libido.Low),
+            today to DayEntry(
+                intimacyEvents = listOf(IntimacyEvent(CondomUse.NotUsed, setOf(Contraception.Pill))),
+                libido = Libido.High
+            )
+        )
+        fun rows(sections: Set<ReportSection>) =
+            CycleReport.build(AnalyticsRange.All, today, sections, emptyList(), diary).blocks.flatMap { it.rows }
+
+        assertTrue(rows(defaultReportSections + ReportSection.Diary).isEmpty())
+        assertEquals(listOf("26.12.2026 · Близость\nЕсть отметка"), rows(setOf(ReportSection.Intimacy)))
+    }
+
+    @Test
     fun reportWithNoMatchingDataCannotBeSaved() {
         val report = CycleReport.build(AnalyticsRange.All, today, defaultReportSections,
             emptyList(), emptyMap())

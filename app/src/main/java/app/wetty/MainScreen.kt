@@ -67,6 +67,7 @@ internal fun MainScreen(
 
     fun closeDiary() {
         diary.editor = null
+        diary.intimacyEditor = null
         diary.written?.let(diary::acknowledge)
         diaryEpoch = null
     }
