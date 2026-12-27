@@ -238,7 +238,7 @@ class ProfileStore(context: Context) {
             val json = JSONObject(raw)
             val marks = buildMap {
                 for (category in categories) {
-                    if (!json.has(category.name)) continue
+                    if (category == DiaryCategory.Discharge || !json.has(category.name)) continue
                     put(category, json.readMarks(category))
                 }
             }
@@ -252,7 +252,13 @@ class ProfileStore(context: Context) {
                 Libido.entries.firstOrNull { it.id == id } ?: throw JSONException("Unknown libido")
             } else null
             val symptoms = if (DiaryCategory.Symptoms in categories) json.readSymptomMarks() else emptyMap()
-            DayEntry(marks, events, libido, symptoms)
+            val discharge = if (DiaryCategory.Discharge in categories && json.has("discharge")) {
+                val record = json.getJSONObject("discharge")
+                Discharge.fromIds(
+                    record.optString("texture"), record.optString("color"), record.optString("amount")
+                ) ?: throw JSONException("Unknown discharge mark")
+            } else Discharge()
+            DayEntry(marks, events, libido, symptoms, discharge)
         } catch (_: JSONException) {
             throw IOException("Could not read the diary entry")
         }
@@ -320,6 +326,13 @@ class ProfileStore(context: Context) {
         if (entry.symptomMarks.isNotEmpty()) {
             json.put("symptom_marks", JSONObject().apply {
                 entry.symptomMarks.forEach { (symptom, mark) -> put(symptom.id, mark.id) }
+            })
+        }
+        if (!entry.discharge.isEmpty) {
+            json.put("discharge", JSONObject().apply {
+                entry.discharge.texture?.let { put("texture", it.id) }
+                entry.discharge.color?.let { put("color", it.id) }
+                entry.discharge.amount?.let { put("amount", it.id) }
             })
         }
         return json.toString()

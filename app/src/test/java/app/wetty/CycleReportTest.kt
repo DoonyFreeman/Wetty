@@ -72,6 +72,15 @@ class CycleReportTest {
     }
 
     @Test
+    fun dischargeDetailsStayOutOfAllPdfSections() {
+        val diary = mapOf(today to DayEntry(
+            discharge = Discharge(DischargeTexture.Creamy, DischargeColor.White, DischargeAmount.Light)
+        ))
+        val report = CycleReport.build(AnalyticsRange.All, today, ReportSection.entries.toSet(), emptyList(), diary)
+        assertFalse(report.hasData)
+    }
+
+    @Test
     fun reportWithNoMatchingDataCannotBeSaved() {
         val report = CycleReport.build(AnalyticsRange.All, today, defaultReportSections,
             emptyList(), emptyMap())

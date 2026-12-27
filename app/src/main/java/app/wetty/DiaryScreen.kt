@@ -180,6 +180,9 @@ internal fun DiaryScreen(
                                     Label("До 24 записей на день", 14)
                                 }
                             }
+                            DiaryCategory.Discharge -> DischargeSection(shown.discharge, enabled) {
+                                diary.dischargeEditor = DiaryViewModel.DischargeEditor(date, shown.discharge)
+                            }
                             DiaryCategory.Note -> {
                                 shown[category].firstOrNull()?.let { Label(it, 16) }
                                 TextButton(enabled = enabled, onClick = {
@@ -227,6 +230,22 @@ internal fun DiaryScreen(
                 diary.intimacyEditor = null
                 save(shown.editIntimacyEvent(intimacyEditor.index, null))
             }
+        )
+    }
+
+    val dischargeEditor = diary.dischargeEditor?.takeIf { it.date == date }
+    if (dischargeEditor != null && shown != null) {
+        fun saveDischarge(record: Discharge) {
+            diary.dischargeEditor = null
+            save(shown.copy(discharge = record))
+        }
+
+        DischargeEditorDialog(
+            draft = dischargeEditor.draft,
+            onChange = { diary.dischargeEditor = dischargeEditor.copy(draft = it) },
+            onDismiss = { diary.dischargeEditor = null },
+            onSave = { saveDischarge(dischargeEditor.draft) },
+            onRemove = if (shown.discharge.isEmpty) null else ({ saveDischarge(Discharge()) })
         )
     }
 

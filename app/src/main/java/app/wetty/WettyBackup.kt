@@ -34,6 +34,7 @@ private val magic = "WETTY".toByteArray(Charsets.US_ASCII)
 private const val legacyVersion = 1
 private const val intimacyVersion = 2
 private const val symptomVersion = 3
+private const val dischargeVersion = 4
 private const val saltLength = 16
 private const val nonceLength = 12
 private const val tagBits = 128
@@ -47,7 +48,7 @@ internal fun WettyBackup.encrypt(password: CharArray): ByteArray {
     try {
         val header = ByteArray(headerLength).also(SecureRandom()::nextBytes)
         magic.copyInto(header)
-        header[magic.size] = symptomVersion.toByte()
+        header[magic.size] = dischargeVersion.toByte()
         return header + backupCipher(Cipher.ENCRYPT_MODE, header, password).doFinal(plaintext)
     } finally {
         plaintext.fill(0)
@@ -58,7 +59,7 @@ internal fun readWettyBackup(input: InputStream, password: CharArray, today: Loc
     val file = input.readBounded()
     if (file.size <= magic.size || !file.copyOf(magic.size).contentEquals(magic)) throw BackupFormatException()
     val version = file[magic.size].toInt()
-    if (version !in legacyVersion..symptomVersion) throw BackupVersionException()
+    if (version !in legacyVersion..dischargeVersion) throw BackupVersionException()
     if (file.size < headerLength + tagBits / Byte.SIZE_BITS) throw BackupFormatException()
 
     val plaintext = try {
@@ -159,6 +160,9 @@ private fun WettyBackup.encode(): ByteArray {
                         writeUTF(symptom.id)
                         writeUTF(mark.id)
                     }
+                    writeUTF(entry.discharge.texture?.id.orEmpty())
+                    writeUTF(entry.discharge.color?.id.orEmpty())
+                    writeUTF(entry.discharge.amount?.id.orEmpty())
                 }
                 writeCount(bookmarks.size, maxBookmarks)
                 bookmarks.forEach(::writeUTF)
@@ -206,7 +210,9 @@ private fun decodeBackup(bytes: ByteArray, today: LocalDate, version: Int): Wett
                                 val key = readText(32)
                                 val category = DiaryCategory.entries.firstOrNull { it.name == key } ?: throw BackupFormatException()
                                 val marks = List(readCount(maxDates)) { readText(1000) }
-                                if (marks.isEmpty() || containsKey(category)) throw BackupFormatException()
+                                if (category == DiaryCategory.Discharge || marks.isEmpty() || containsKey(category)) {
+                                    throw BackupFormatException()
+                                }
                                 put(category, marks)
                             }
                         }
@@ -231,7 +237,10 @@ private fun decodeBackup(bytes: ByteArray, today: LocalDate, version: Int): Wett
                                 if (put(symptom, mark) != null) throw BackupFormatException()
                             }
                         } else emptyMap()
-                        val entry = DayEntry(categories, events, libido, symptoms)
+                        val discharge = if (version >= dischargeVersion) {
+                            Discharge.fromIds(readText(32), readText(32), readText(32)) ?: throw BackupFormatException()
+                        } else Discharge()
+                        val entry = DayEntry(categories, events, libido, symptoms, discharge)
                         if (entry.isEmpty || containsKey(date)) throw BackupFormatException()
                         put(date, entry)
                     }

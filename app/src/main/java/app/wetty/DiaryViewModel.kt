@@ -13,11 +13,13 @@ internal class DiaryViewModel : ViewModel() {
     data class Editor(val date: LocalDate, val category: DiaryCategory, val text: String)
     data class IntimacyEditor(val date: LocalDate, val index: Int, val event: IntimacyEvent)
     data class SymptomEditor(val date: LocalDate, val symptom: DiarySymptom? = null, val mark: SymptomMark? = null)
+    data class DischargeEditor(val date: LocalDate, val draft: Discharge)
     data class Edit(val date: LocalDate, val entry: DayEntry)
 
     var editor by mutableStateOf<Editor?>(null)
     var intimacyEditor by mutableStateOf<IntimacyEditor?>(null)
     var symptomEditor by mutableStateOf<SymptomEditor?>(null)
+    var dischargeEditor by mutableStateOf<DischargeEditor?>(null)
     var pending by mutableStateOf<Edit?>(null)
         private set
     var written by mutableStateOf<Edit?>(null)
@@ -35,10 +37,15 @@ internal class DiaryViewModel : ViewModel() {
         if (written === edit) written = null
     }
 
-    fun clear() {
+    fun dismissEditors() {
         editor = null
         intimacyEditor = null
         symptomEditor = null
+        dischargeEditor = null
+    }
+
+    fun clear() {
+        dismissEditors()
         pending = null
         written = null
         moodErrorDay = null

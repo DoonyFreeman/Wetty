@@ -42,7 +42,7 @@ class WettyBackupTest {
             )
         ))
         val file = modern.encrypt(password)
-        assertEquals(3, file["WETTY".length].toInt())
+        assertEquals(4, file["WETTY".length].toInt())
         assertEquals(file["WETTY".length], backup.encrypt(password)["WETTY".length])
         assertEquals(file["WETTY".length], backup.copy(diary = emptyMap()).encrypt(password)["WETTY".length])
         val restored = readWettyBackup(ByteArrayInputStream(file), password, today)
@@ -73,11 +73,43 @@ class WettyBackupTest {
         val marks = mapOf(DiarySymptom.Fatigue to SymptomMark.Absent, DiarySymptom.Headache to SymptomMark.Strong)
         val modern = backup.copy(diary = backup.diary + (today to DayEntry(symptomMarks = marks)))
         val file = modern.encrypt(password)
-        assertEquals(3, file["WETTY".length].toInt())
+        assertEquals(4, file["WETTY".length].toInt())
         val restored = readWettyBackup(ByteArrayInputStream(file), password, today)
         assertEquals(modern, restored)
         assertEquals(SymptomMark.Absent, restored.diary.getValue(today).recordedSymptoms[DiarySymptom.Fatigue])
         assertNull(restored.diary.getValue(today).recordedSymptoms[DiarySymptom.Pain])
+    }
+
+    @Test
+    fun restoresVersionThreeWithoutInventingDischarge() {
+        val file = java.util.Base64.getDecoder().decode(
+            "V0VUVFkD41LeLm25hTiv+opU36+JcxUIc2taTOwvkR3vu6hrAl+ep9LMKOEhL8nFN8nvl0uE5slc6RQ9Z8/BAAkswWpKwJp49EGY" +
+            "Y72/Whc+mrhjwda5stxwUc+CcIE3PqO5RWe3lq4soIIq30nWYRlCjZBYn6Xu7jLSTQgb89AiMmJywK+xXSzUnEd22YtfH2raxiaG" +
+            "U/go/X+KjuG5eQZPC8R3LIVvoZizj90Y8huQO2aGvcDZ9W2mq3VPGPB8OPQp8qB6zjd4GXHMnewbpyO+yWQLd4WmhsEY8tZCk6uq" +
+            "7DB7+46R2KbUr1Wjq2gcyMSgcqn3bwOEW6bH09MoKWbzV+xAt+c4KNJY8IxhQ5IhSZrX7e6ynnEaanRDX0NPU3lj/WqMRaQZdZES" +
+            "obRY/9mbwrouR80COWyNU1i/Gfw="
+        )
+        val entry = readWettyBackup(ByteArrayInputStream(file), password, today).diary.getValue(today)
+        assertEquals(SymptomMark.Strong, entry.recordedSymptoms[DiarySymptom.Headache])
+        assertEquals(SymptomMark.Absent, entry.recordedSymptoms[DiarySymptom.Fatigue])
+        assertTrue(entry.discharge.isEmpty)
+    }
+
+    @Test
+    fun roundTripsPartialAndCompleteDischargeWithoutAddingMarksToOtherDates() {
+        val partial = today.minusDays(1)
+        val modern = backup.copy(diary = backup.diary + mapOf(
+            partial to DayEntry(discharge = Discharge(amount = DischargeAmount.Light)),
+            today to DayEntry(discharge = Discharge(DischargeTexture.Creamy, DischargeColor.White, DischargeAmount.Moderate))
+        ))
+        val file = modern.encrypt(password)
+        assertEquals(4, file["WETTY".length].toInt())
+        val restored = readWettyBackup(ByteArrayInputStream(file), password, today)
+        assertEquals(modern, restored)
+        assertEquals(listOf("Выделения"), restored.diary.getValue(today).summaryBadges)
+        assertNull(restored.diary.getValue(partial).discharge.color)
+        assertTrue(restored.diary.getValue(today.minusYears(5)).discharge.isEmpty)
+        assertTrue(restored.diary.getValue(today).copy(discharge = Discharge()).isEmpty)
     }
 
     @Test

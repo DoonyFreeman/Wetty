@@ -6,6 +6,7 @@ internal enum class DiaryCategory(val title: String, val icon: Int) {
     Intimacy("Близость", R.drawable.quick_intimacy),
     Medication("Лекарства", R.drawable.quick_medication),
     Metrics("Показатели", R.drawable.quick_metrics),
+    Discharge("Выделения", R.drawable.quick_period),
     Note("Заметка", R.drawable.quick_note)
 }
 
@@ -13,7 +14,8 @@ internal data class DayEntry(
     val entries: Map<DiaryCategory, List<String>> = emptyMap(),
     val intimacyEvents: List<IntimacyEvent> = emptyList(),
     val libido: Libido? = null,
-    val symptomMarks: Map<DiarySymptom, SymptomMark> = emptyMap()
+    val symptomMarks: Map<DiarySymptom, SymptomMark> = emptyMap(),
+    val discharge: Discharge = Discharge()
 ) {
     operator fun get(category: DiaryCategory): List<String> = entries[category].orEmpty()
 
@@ -49,7 +51,7 @@ internal data class DayEntry(
             .copy(symptomMarks = if (mark == null) symptomMarks - symptom else symptomMarks + (symptom to mark))
 
     val isEmpty: Boolean
-        get() = entries.isEmpty() && intimacyEvents.isEmpty() && libido == null && symptomMarks.isEmpty()
+        get() = entries.isEmpty() && intimacyEvents.isEmpty() && libido == null && symptomMarks.isEmpty() && discharge.isEmpty
 
     fun editIntimacyEvent(index: Int, event: IntimacyEvent?): DayEntry {
         if (hasLegacyIntimacy && index == 0) {
@@ -67,7 +69,10 @@ internal data class DayEntry(
 
     val summaryBadges: List<String>
         get() = this[DiaryCategory.Mood] + presentSymptoms.map { it.title } + unrecognizedSymptoms +
-            listOfNotNull(DiaryCategory.Intimacy.title.takeIf { hasIntimacy }) +
+            listOfNotNull(
+                DiaryCategory.Intimacy.title.takeIf { hasIntimacy },
+                DiaryCategory.Discharge.title.takeUnless { discharge.isEmpty }
+            ) +
             listOf(DiaryCategory.Medication, DiaryCategory.Metrics, DiaryCategory.Note)
                 .filter { this[it].isNotEmpty() }.map { it.title }
 
