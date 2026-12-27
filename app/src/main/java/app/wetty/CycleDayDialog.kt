@@ -11,7 +11,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -41,8 +45,15 @@ internal fun CycleDayDialog(
             Box(Modifier.semantics { heading() }) { EditorialText("О цикле", 24, bold = true) }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 DialDateArrow(previous = true, enabled = true) { onSelectDate(date.minusDays(1)) }
-                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    Label(date.format(fullDate), 17, true)
+                val dateLabel = date.format(fullDate)
+                Box(
+                    Modifier.weight(1f).clearAndSetSemantics {
+                        contentDescription = dateLabel
+                        liveRegion = LiveRegionMode.Polite
+                    },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Label(dateLabel, 17, true)
                 }
                 DialDateArrow(previous = false, enabled = date < today) { onSelectDate(date.plusDays(1)) }
             }

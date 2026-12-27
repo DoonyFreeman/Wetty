@@ -99,9 +99,10 @@ internal fun Today(
 
         Spacer(Modifier.height(12.dp))
         TodayCycleDial(
-            window, profile.periods, forecast, selected,
+            window, profile.periods, forecast, today, selected,
             day = recordedPeriod?.let { ChronoUnit.DAYS.between(it.start, selected) + 1 } ?: cycleDay,
             periodDay = recordedPeriod != null,
+            status = cycleDate.title(selected),
             countdown = expectedStart?.let { ChronoUnit.DAYS.between(today, it) },
             viewport = viewport,
             canBlink = canBlink && !showCycleDetails && profile.preferences.animateWetty,
@@ -110,16 +111,18 @@ internal fun Today(
                 if (date <= today) onSelectDate(date)
                 else if (forecast?.estimateOn(date) != null) onOpenCalendar(date)
             },
+            onOpenCalendar = onOpenCalendar,
             onDetails = { showCycleDetails = true }
         )
         TextButton(
             onClick = { showCycleDetails = true }, enabled = !saving,
+            modifier = Modifier.clearAndSetSemantics { hideFromAccessibility() },
             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     Label(selected.format(fullDate), 17, true)
-                    Icon(painterResource(R.drawable.ic_settings_chevron), "О цикле",
+                    Icon(painterResource(R.drawable.ic_settings_chevron), null,
                         Modifier.size(14.dp), tint = Berry)
                 }
                 if (cycleDay != null && (recordedPeriod != null || expectedStart != null)) {

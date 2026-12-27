@@ -10,9 +10,9 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Icon
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
@@ -23,6 +23,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
@@ -63,7 +65,11 @@ internal fun CalendarDayCard(
             Box(Modifier.size(width = 38.dp, height = 4.dp).background(Plum.copy(alpha = .39f), Capsule))
         }
         Row(
-            Modifier.fillMaxWidth().toggleable(expanded, enabled = enabled, role = Role.Button) { expanded = it }
+            Modifier.fillMaxWidth().clickable(
+                enabled = enabled,
+                role = Role.Button,
+                onClickLabel = if (expanded) "Свернуть карточку" else "Раскрыть карточку"
+            ) { expanded = !expanded }
                 .semantics { stateDescription = if (expanded) "Карточка раскрыта" else "Карточка свёрнута" }
                 .heightIn(min = 48.dp).padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -94,8 +100,9 @@ internal fun CalendarDayCard(
             enter = fadeIn(tween(160)) + slideInVertically(tween(180, easing = FastOutSlowInEasing)) { it / 12 },
             exit = fadeOut(tween(95)) + slideOutVertically(tween(120, easing = FastOutSlowInEasing)) { it / 14 }
         ) {
+            val accessibility = if (expanded) Modifier else Modifier.clearAndSetSemantics { hideFromAccessibility() }
             Column(
-                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                Modifier.fillMaxWidth().then(accessibility).padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 if (canWrite) {

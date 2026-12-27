@@ -17,12 +17,17 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutBoundsHolder
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 import kotlin.math.PI
@@ -38,14 +43,17 @@ internal fun TodayCycleDial(
     window: CycleDialWindow?,
     periods: List<Period>,
     forecast: CalendarForecast?,
+    today: LocalDate,
     selected: LocalDate,
     day: Long?,
     periodDay: Boolean,
+    status: String?,
     countdown: Long?,
     viewport: LayoutBoundsHolder,
     canBlink: Boolean,
     enabled: Boolean,
     onSelectDate: (LocalDate) -> Unit,
+    onOpenCalendar: (LocalDate) -> Unit,
     onDetails: () -> Unit
 ) {
     val selectDate = rememberUpdatedState(onSelectDate)
@@ -56,6 +64,13 @@ internal fun TodayCycleDial(
             List(tickCount) { index -> periods.cycleDate(span.dateAtAngle(360.0 * index / tickCount), forecast) }
         }
     }
+    val dialCaption = when {
+        countdown != null -> "До месячных"
+        day != null -> if (periodDay) "День месячных" else "День цикла"
+        periods.isEmpty() -> "Дата начала не указана"
+        else -> "До отмеченного начала"
+    }
+    val dialValue = countdown?.let { "≈ ${daysLabel(it)}" } ?: day?.toString()
 
     BoxWithConstraints(Modifier.widthIn(max = 350.dp).fillMaxWidth(.94f)) {
         val diameter = maxWidth
@@ -110,26 +125,50 @@ internal fun TodayCycleDial(
             }
             Column(
                 Modifier.fillMaxWidth(.68f).padding(vertical = diameter * .11f)
-                    .semantics(mergeDescendants = true) {
+                    .clearAndSetSemantics {
                         role = Role.Button
-                        if (!enabled) disabled()
-                        onClick("О цикле за выбранный день") {
-                            if (enabled) onDetails()
-                            enabled
+                        contentDescription = "Кольцо цикла. ${selected.format(fullDate)}"
+                        val dayDescription = day?.let { "$it-й ${if (periodDay) "день месячных" else "день цикла"}" }
+                        val countdownDescription = countdown?.let { "До месячных примерно ${daysLabel(it)}" }
+                        stateDescription = listOfNotNull(countdownDescription, dayDescription, status)
+                            .ifEmpty { listOf(dialCaption) }.joinToString(". ")
+                        if (enabled) {
+                            onClick("Открыть сведения о дне") { onDetails(); true }
+                            customActions = buildList {
+                                if (window != null && selected > window.first) {
+                                    add(CustomAccessibilityAction("Предыдущий день") {
+                                        onSelectDate(selected.minusDays(1))
+                                        true
+                                    })
+                                }
+                                if (window != null && selected < minOf(today, window.last)) {
+                                    add(CustomAccessibilityAction("Следующий день") {
+                                        onSelectDate(selected.plusDays(1))
+                                        true
+                                    })
+                                }
+                                forecast?.period?.let { range ->
+                                    add(CustomAccessibilityAction("Открыть начало прогноза месячных") {
+                                        onOpenCalendar(range.start)
+                                        true
+                                    })
+                                    if (range.endInclusive != range.start) {
+                                        add(CustomAccessibilityAction("Открыть конец прогноза месячных") {
+                                            onOpenCalendar(range.endInclusive)
+                                            true
+                                        })
+                                    }
+                                }
+                            }
+                        } else {
+                            disabled()
                         }
                     },
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 TodayWetty(canBlink, viewport, Modifier.size(diameter * .54f))
-                if (countdown != null) {
-                    Label("До месячных", 17, true)
-                    Label("≈ ${daysLabel(countdown)}", 32, true, Berry)
-                } else if (day != null) {
-                    Label(if (periodDay) "День месячных" else "День цикла", 18, true)
-                    Label(day.toString(), 44, true, Berry)
-                } else {
-                    Label(if (periods.isEmpty()) "Дата начала не указана" else "До отмеченного начала", 18, true)
-                }
+                Label(dialCaption, if (countdown == null) 18 else 17, true)
+                dialValue?.let { Label(it, if (countdown == null) 44 else 32, true, Berry) }
             }
         }
     }
