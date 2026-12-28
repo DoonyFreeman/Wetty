@@ -42,7 +42,7 @@ internal fun CycleDayDialog(
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f).semantics { heading() }) { EditorialText("О цикле", 24, bold = true) }
-                WettyArtwork(R.drawable.wetty_tap, R.drawable.wetty_blink_static, Modifier.size(58.dp))
+                WettyArtwork(R.drawable.wetty_tap, R.drawable.wetty_blink_static, displaySize = 58.dp)
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 DialDateArrow(previous = true, enabled = true) { onSelectDate(date.minusDays(1)) }

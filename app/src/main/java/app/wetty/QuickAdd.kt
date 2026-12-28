@@ -76,7 +76,8 @@ internal fun BoxScope.QuickAddOverlay(
         ) {
             val shape = RoundedCornerShape(34.dp)
             Box(Modifier.fillMaxWidth()) {
-                val peek = Modifier.align(Alignment.TopEnd).padding(end = 26.dp).size(106.dp)
+                val peekSize = 106.dp
+                val peek = Modifier.align(Alignment.TopEnd).padding(end = 26.dp).size(peekSize)
                 var arrived by remember { mutableStateOf(false) }
                 var departed by remember(adding) { mutableStateOf(false) }
                 // Closing mid-entrance keeps the current frames under the panel fade.
@@ -84,7 +85,8 @@ internal fun BoxScope.QuickAddOverlay(
                 val layers = wettyClips(
                     if (playExit) !departed else !arrived,
                     if (playExit) R.drawable.wetty_peek_out_back else R.drawable.wetty_peek_in_back,
-                    if (playExit) R.drawable.wetty_peek_out_front else R.drawable.wetty_peek_in_front
+                    if (playExit) R.drawable.wetty_peek_out_front else R.drawable.wetty_peek_in_front,
+                    displaySize = peekSize
                 ) {
                     if (playExit) departed = true else arrived = true
                 }

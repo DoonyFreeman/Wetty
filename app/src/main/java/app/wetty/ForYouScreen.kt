@@ -261,13 +261,13 @@ private fun ArticleReader(article: Article) {
         verticalArrangement = Arrangement.spacedBy(13.dp)
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            val artwork = Modifier.size(92.dp)
+            val artworkSize = 92.dp
             when (article) {
                 Article.Sleep -> WettyArtwork(R.drawable.wetty_sleepy_hug, R.drawable.wetty_sleepy_hug_static,
-                    artwork, entry = R.drawable.wetty_sleepy_hug_entry)
+                    displaySize = artworkSize, entry = R.drawable.wetty_sleepy_hug_entry)
                 Article.Diary -> WettyArtwork(R.drawable.wetty_support, R.drawable.wetty_support_static,
-                    artwork, entry = R.drawable.wetty_blink_static)
-                Article.History -> ArticleCover(article, artwork)
+                    displaySize = artworkSize, entry = R.drawable.wetty_blink_static)
+                Article.History -> ArticleCover(article, Modifier.size(artworkSize))
             }
             EditorialText("1 мин чтения", 15)
         }

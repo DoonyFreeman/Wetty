@@ -323,7 +323,7 @@ internal fun DiaryMoodChoices(selected: List<String>, enabled: Boolean, onSelect
                                     else Modifier
                                 ), contentAlignment = Alignment.Center
                             ) {
-                                WettyArtwork(artwork.first, artwork.second, Modifier.size(52.dp),
+                                WettyArtwork(artwork.first, artwork.second, displaySize = 52.dp,
                                     active = active && reaction == name, onFinished = { reaction = null })
                             }
                             Label(name, 12, active, if (active) Berry else Plum)
