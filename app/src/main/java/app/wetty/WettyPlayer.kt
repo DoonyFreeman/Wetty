@@ -95,20 +95,15 @@ internal fun wettyClips(
                     return@collectLatest
                 }
                 decoded.forEach { it.repeatCount = if (loop) AnimatedImageDrawable.REPEAT_INFINITE else 0 }
-                if (!loop) decoded.first().registerAnimationCallback(object : Animatable2.AnimationCallback() {
-                    override fun onAnimationEnd(drawable: Drawable) {
-                        if (clips === decoded) finish()
-                    }
-                })
+                val completion = if (loop) null else ClipCompletion { finish() }
+                if (completion != null) decoded.first().registerAnimationCallback(completion)
                 clips = decoded
                 try {
                     awaitCancellation()
                 } finally {
                     clips = emptyList()
-                    decoded.forEach {
-                        it.clearAnimationCallbacks()
-                        it.stop()
-                    }
+                    completion?.detach()
+                    decoded.forEach { it.stop() }
                 }
             }
         }
@@ -117,6 +112,20 @@ internal fun wettyClips(
         clips.forEach { it.start() }
     }
     return clips
+}
+
+// Android may still iterate the callback list in a queued start/end message.
+// Clearing that list can crash the main thread. Release only our reference to the UI.
+private class ClipCompletion(private var finish: (() -> Unit)?) : Animatable2.AnimationCallback() {
+    override fun onAnimationEnd(drawable: Drawable) {
+        val action = finish
+        detach()
+        action?.invoke()
+    }
+
+    fun detach() {
+        finish = null
+    }
 }
 
 @Composable
