@@ -19,6 +19,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.LayoutBoundsHolder
+import androidx.compose.ui.layout.layoutBounds
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -160,14 +162,15 @@ internal fun ForYouScreen(
                         )
                         return@SaveableStateProvider
                     }
+                    val viewport = remember { LayoutBoundsHolder() }
                     LazyColumn(
-                        Modifier.fillMaxSize(),
+                        Modifier.fillMaxSize().layoutBounds(viewport),
                         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         if (section == LibraryTab.Featured) {
                             content?.observation?.let { observation ->
-                                item("observation") { InsightCard(observation) { evidence = observation.symptom } }
+                                item("observation") { InsightCard(observation, viewport) { evidence = observation.symptom } }
                             }
                             if (content?.observationUnavailable == true) {
                                 item("unavailable") { EditorialText("Не удалось прочитать некоторые отметки дневника.", 14) }
@@ -256,17 +259,18 @@ private fun BookmarkButton(article: Article, saved: Boolean, enabled: Boolean, o
 
 @Composable
 private fun ArticleReader(article: Article) {
+    val viewport = remember { LayoutBoundsHolder() }
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 18.dp),
+        Modifier.fillMaxSize().layoutBounds(viewport).verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 18.dp),
         verticalArrangement = Arrangement.spacedBy(13.dp)
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             val artworkSize = 92.dp
             when (article) {
                 Article.Sleep -> WettyArtwork(R.drawable.wetty_sleepy_hug, R.drawable.wetty_sleepy_hug_static,
-                    displaySize = artworkSize, entry = R.drawable.wetty_sleepy_hug_entry)
+                    displaySize = artworkSize, viewport = viewport, entry = R.drawable.wetty_sleepy_hug_entry)
                 Article.Diary -> WettyArtwork(R.drawable.wetty_support, R.drawable.wetty_support_static,
-                    displaySize = artworkSize, entry = R.drawable.wetty_blink_static)
+                    displaySize = artworkSize, viewport = viewport, entry = R.drawable.wetty_blink_static)
                 Article.History -> ArticleCover(article, Modifier.size(artworkSize))
             }
             EditorialText("1 мин чтения", 15)

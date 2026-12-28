@@ -3,6 +3,7 @@ package app.wetty
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -46,24 +47,38 @@ private val tileColors = mapOf(
     DiaryCategory.Note to Color(0xFFFFCBBB)
 )
 @Composable
-internal fun BoxScope.QuickAddOverlay(
+internal fun BoxScope.QuickAddHost(
     adding: Boolean,
     selected: LocalDate,
     enabled: Boolean,
+    backgroundBlocked: Boolean,
     onClose: () -> Unit,
     onMark: () -> Unit,
-    onCategory: (DiaryCategory) -> Unit
+    onCategory: (DiaryCategory) -> Unit,
+    content: @Composable () -> Unit
 ) {
+    val panel = remember { MutableTransitionState(false) }
+    panel.targetState = adding
+    // Keep the underlying player stopped through the exit, including a reversed entrance.
+    val covered = backgroundBlocked || adding || panel.currentState || !panel.isIdle
+    Box(Modifier.fillMaxSize().then(
+        if (adding) Modifier.clearAndSetSemantics { hideFromAccessibility() } else Modifier
+    )) {
+        CompositionLocalProvider(LocalWettyMotion provides (LocalWettyMotion.current && !covered)) {
+            content()
+        }
+    }
+
     val palette = LocalWettyPalette.current
     val gridColumns = if (LocalDensity.current.fontScale > 1.4f) 2 else 3
     AnimatedVisibility(visible = adding, enter = fadeIn(tween(150)), exit = fadeOut(tween(110))) {
         Box(
-            Modifier.fillMaxSize().background(Plum.copy(alpha = .14f))
+            Modifier.fillMaxSize().background(Plum.copy(alpha = .23f))
                 .clickable(enabled = adding, onClickLabel = "Закрыть панель добавления", onClick = onClose)
         )
     }
     AnimatedVisibility(
-        visible = adding,
+        visibleState = panel,
         modifier = Modifier.align(Alignment.BottomCenter),
         enter = fadeIn(tween(160)) + slideInVertically(tween(210, easing = FastOutSlowInEasing)) { it / 9 },
         // Both exit layers use 12 frames at 15 ms. Keep the card mounted while they retreat.

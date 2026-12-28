@@ -246,6 +246,7 @@ private fun Setup(
         }
         if (page == Step.Today) {
             saved?.let { profile ->
+                val modalOpen = confirm || showTransfer || showFloImport || showReport
                 MainScreen(
                     store, profile, today, saving, error, lifecycle.diary,
                     onPeriodChange = { original, replacement, onFailure, onSuccess ->
@@ -290,8 +291,8 @@ private fun Setup(
                             showReport = true
                         }
                     },
-                    openReminderDiary = lifecycle.openReminderDiary && acceptsPrimaryAction() &&
-                        !confirm && !showTransfer && !showFloImport && !showReport,
+                    modalOpen = modalOpen,
+                    openReminderDiary = lifecycle.openReminderDiary && acceptsPrimaryAction() && !modalOpen,
                     onReminderOpened = lifecycle::reminderOpened
                 )
             }

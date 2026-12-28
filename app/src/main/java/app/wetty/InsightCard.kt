@@ -8,6 +8,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.LayoutBoundsHolder
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -20,14 +21,14 @@ import java.time.format.DateTimeFormatter
 private val shortObservationDate = DateTimeFormatter.ofPattern("d MMMM", analyticsLocale)
 
 @Composable
-internal fun InsightCard(observation: CycleObservation, open: () -> Unit) {
+internal fun InsightCard(observation: CycleObservation, viewport: LayoutBoundsHolder, open: () -> Unit) {
     Column(Modifier.fillMaxWidth().roseFramedGlass().padding(15.dp)) {
         EditorialText("Ветти заметила", 23, Modifier.semantics { heading() }, bold = true)
         BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 7.dp)) {
             @Composable
             fun Reading(modifier: Modifier) {
                 WettyArtwork(R.drawable.wetty_read_look, R.drawable.wetty_read_look_static,
-                    modifier, entry = R.drawable.wetty_read_look_entry)
+                    modifier, viewport = viewport, entry = R.drawable.wetty_read_look_entry)
             }
             val summary =
                 "Ты отмечала ${observation.symptom.inSentence} перед месячными в ${observation.matchingCycles} " +

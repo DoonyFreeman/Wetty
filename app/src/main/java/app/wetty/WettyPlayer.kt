@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.layout.LayoutBoundsHolder
+import androidx.compose.ui.layout.onVisibilityChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.platform.LocalResources
@@ -26,23 +28,27 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
 import java.io.IOException
 
-internal val LocalWettyMotion = staticCompositionLocalOf { true }
+internal val LocalWettyMotion = compositionLocalOf { true }
 
 @Composable
 internal fun WettyArtwork(
     motion: Int, still: Int, modifier: Modifier = Modifier,
     active: Boolean = true, entry: Int = still, loop: Boolean = false,
-    delayMs: Long = 0, displaySize: Dp? = null, onFinished: () -> Unit = {}
+    delayMs: Long = 0, displaySize: Dp? = null, viewport: LayoutBoundsHolder? = null,
+    onFinished: () -> Unit = {}
 ) {
     val finished by rememberUpdatedState(onFinished)
+    var visible by remember(viewport) { mutableStateOf(viewport == null) }
+    val sized = if (displaySize == null) modifier else modifier.size(displaySize)
+    val bounds = if (viewport == null) sized else sized.onVisibilityChanged(viewportBounds = viewport) { visible = it }
     key(motion, active) {
         var done by remember { mutableStateOf(false) }
-        val clips = wettyClips(active && !done, motion, loop = loop, delayMs = delayMs, displaySize = displaySize) {
+        val clips = wettyClips(active && visible && !done, motion, loop = loop, delayMs = delayMs, displaySize = displaySize) {
             done = true
             finished()
         }
         val fallback = if (done || !active || !LocalWettyMotion.current) still else entry
-        WettyLayer(clips.firstOrNull(), fallback, if (displaySize == null) modifier else modifier.size(displaySize))
+        WettyLayer(clips.firstOrNull(), fallback, bounds)
     }
 }
 

@@ -43,7 +43,6 @@ internal fun Today(
     selected: LocalDate,
     forecast: CalendarForecast?,
     saving: Boolean,
-    canBlink: Boolean,
     onSelectDate: (LocalDate) -> Unit,
     onOpenCalendar: (LocalDate) -> Unit,
     onMark: (LocalDate) -> Unit,
@@ -118,7 +117,7 @@ internal fun Today(
             viewport = viewport,
             reaction = reaction,
             onReactionEnd = { reaction = null },
-            canBlink = canBlink && !showCycleDetails && profile.preferences.animateWetty,
+            canBlink = !showCycleDetails,
             enabled = !saving,
             onSelectDate = { date ->
                 if (date <= today) onSelectDate(date)

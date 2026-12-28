@@ -6,7 +6,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
@@ -27,6 +26,7 @@ internal fun MainScreen(
     onTransfer: () -> Unit,
     onReport: (AnalyticsRange) -> Unit,
     onImportFlo: () -> Unit,
+    modalOpen: Boolean,
     openReminderDiary: Boolean,
     onReminderOpened: () -> Unit
 ) {
@@ -120,10 +120,14 @@ internal fun MainScreen(
                     )
                 }
             } else {
-                Box(
-                    Modifier.fillMaxSize().then(
-                        if (adding) Modifier.blur(2.dp).clearAndSetSemantics { hideFromAccessibility() } else Modifier
-                    )
+                QuickAddHost(
+                    adding, selected, !saving, backgroundBlocked = modalOpen || editorEpoch != null,
+                    onClose = { adding = false },
+                    onMark = {
+                        adding = false
+                        editPeriod(selected)
+                    },
+                    onCategory = { openDiary(it) }
                 ) {
                     val settingsPage = settings
                     if (settingsPage != null) {
@@ -148,7 +152,6 @@ internal fun MainScreen(
                         when (tab) {
                             MainTab.Today -> Today(
                                 store, diary, profile, today, selected, forecast, saving || adding || diaryLocked,
-                                canBlink = !adding && editorEpoch == null,
                                 onSelectDate = ::selectDate,
                                 onOpenCalendar = ::openCalendar,
                                 onMark = ::editPeriod, onOpenDiary = { openDiary(null, it) }, onSettings = { settings = SettingsPage.Groups }
@@ -172,15 +175,6 @@ internal fun MainScreen(
                         }
                     }
                 }
-
-                QuickAddOverlay(
-                    adding, selected, !saving, onClose = { adding = false },
-                    onMark = {
-                        adding = false
-                        editPeriod(selected)
-                    },
-                    onCategory = { openDiary(it) }
-                )
             }
         }
         if (error) {
