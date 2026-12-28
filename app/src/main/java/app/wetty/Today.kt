@@ -152,10 +152,10 @@ internal fun Today(
                 reaction = R.drawable.wetty_hop_joy
             }
         }
-        if (profile.preferences.calendarForecast) {
+        if (selected == today && profile.preferences.calendarForecast) {
             TodayForecastCard(forecast, today, enabled = !saving, onOpenForecast = onOpenCalendar)
         }
-        if (lastStart != null) {
+        if (selected == today && lastStart != null) {
             Column(
                 Modifier.fillMaxWidth(.94f).padding(top = 24.dp).glass().padding(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally

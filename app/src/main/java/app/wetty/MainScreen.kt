@@ -52,7 +52,7 @@ internal fun MainScreen(
 
     fun editPeriod(date: LocalDate) {
         addingPeriod = false
-        editorEpoch = date.toEpochDay()
+        editorEpoch = profile.periods.periodEditorDate(date).toEpochDay()
     }
 
     fun selectDate(date: LocalDate) {

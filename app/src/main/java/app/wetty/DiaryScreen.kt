@@ -61,7 +61,8 @@ internal fun DiaryScreen(
     val saving = diary.saving
     val list = rememberLazyListState()
     val shown = pending ?: written?.entry ?: entry
-    val enabled = shown != null && !saving && pending == null && !readFailed
+    val ready = shown != null && !saving && pending == null && !readFailed
+    val enabled = ready && date <= today
 
     LaunchedEffect(retryRead) {
         readFailed = false
@@ -108,7 +109,7 @@ internal fun DiaryScreen(
             }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            DiaryArrow("Предыдущий день", previous = true, enabled = enabled) {
+            DiaryArrow("Предыдущий день", previous = true, enabled = ready) {
                 onSelectDate(date.minusDays(1))
             }
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
@@ -121,9 +122,12 @@ internal fun DiaryScreen(
             }
         }
         if (cycleDay != null) Label("$cycleDay-й день цикла", 15)
+        if (date > today) {
+            Label("Дата на телефоне изменилась. Этот день пока доступен только для просмотра.", 15, true, Berry)
+        }
         pending?.takeUnless { saving }?.let { draft ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { save(draft) }) { Label("Повторить", 15, true, Berry) }
+                TextButton(enabled = date <= today, onClick = { save(draft) }) { Label("Повторить", 15, true, Berry) }
                 TextButton(onClick = diary::cancelPending) { Label("Отменить правку", 15) }
             }
         }
@@ -213,6 +217,8 @@ internal fun DiaryScreen(
         }
     }
 
+    // Keep an open draft in memory while its date is temporarily in the future.
+    if (date > today) return
     val symptomEditor = diary.symptomEditor?.takeIf { it.date == date }
     if (symptomEditor != null && shown != null) {
         SymptomEditorDialog(

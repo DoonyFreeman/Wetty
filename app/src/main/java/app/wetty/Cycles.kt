@@ -1,5 +1,6 @@
 package app.wetty
 
+import java.time.Clock
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
@@ -11,6 +12,11 @@ internal fun Period.recordedDaysWithin(first: LocalDate, last: LocalDate): Close
     val visible = maxOf(start, first)..minOf(end ?: start, last)
     return visible.takeUnless { it.isEmpty() }
 }
+
+internal fun LocalDate.canRecord(clock: Clock = Clock.systemDefaultZone()) = this <= LocalDate.now(clock)
+
+internal fun List<Period>.periodEditorDate(date: LocalDate): LocalDate =
+    cycleDate(date, null).recorded?.start ?: date
 
 internal data class CompletedCycle(val period: Period, val days: Long)
 

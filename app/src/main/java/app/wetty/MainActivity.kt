@@ -1,6 +1,9 @@
 package app.wetty
 
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -126,7 +129,20 @@ private fun Setup(
             }
         }
         lifecycle.lifecycle.addObserver(observer)
-        onDispose { lifecycle.lifecycle.removeObserver(observer) }
+        val dateChanges = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                today = LocalDate.now()
+            }
+        }
+        lifecycle.registerReceiver(dateChanges, IntentFilter().apply {
+            addAction(Intent.ACTION_DATE_CHANGED)
+            addAction(Intent.ACTION_TIME_CHANGED)
+            addAction(Intent.ACTION_TIMEZONE_CHANGED)
+        })
+        onDispose {
+            lifecycle.unregisterReceiver(dateChanges)
+            lifecycle.lifecycle.removeObserver(observer)
+        }
     }
 
     fun currentStep() = when {

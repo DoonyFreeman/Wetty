@@ -325,6 +325,7 @@ class ProfileStore(context: Context) {
         val key = diaryKey(date)
         val saved = store.edit { prefs ->
             if (prefs[complete] == null) throw IOException("Profile is unavailable")
+            if (!date.canRecord()) throw IOException("Diary date is in the future")
             val entry = update(prefs[key])
             if (entry.isEmpty) prefs.remove(key) else prefs[key] = encodeDiary(entry)
         }
