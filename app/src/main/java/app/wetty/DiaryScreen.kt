@@ -32,8 +32,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.flow.catch
-import java.io.IOException
 import java.time.LocalDate
 
 private val moods = mapOf(
@@ -54,25 +52,17 @@ internal fun DiaryScreen(
     onSelectDate: (LocalDate) -> Unit,
     onClose: () -> Unit
 ) {
-    var entry by remember { mutableStateOf<DayEntry?>(null) }
+    val read = rememberRead(store, date) { store.observeDiary(date) }
+    val entry = read.data
     var expanded by rememberSaveable { mutableStateOf(initialCategory) }
-    var retryRead by remember { mutableIntStateOf(0) }
-    var readFailed by remember { mutableStateOf(false) }
     val pending = diary.pending?.takeIf { it.date == date }?.entry
     val written = diary.written?.takeIf { it.date == date }
     val saving = diary.saving
     val list = rememberLazyListState()
     val shown = pending ?: written?.entry ?: entry
-    val ready = shown != null && !saving && pending == null && !readFailed
+    val ready = shown != null && !saving && pending == null && !read.failed
     val enabled = ready && date <= today
 
-    LaunchedEffect(retryRead) {
-        readFailed = false
-        store.observeDiary(date).catch {
-            if (it !is IOException) throw it
-            readFailed = true
-        }.collect { entry = it }
-    }
     LaunchedEffect(entry, written) {
         if (written != null && written.entry == entry) diary.acknowledge(written)
     }
@@ -135,9 +125,9 @@ internal fun DiaryScreen(
         }
 
         when {
-            readFailed -> {
+            read.failed -> {
                 Label("Не удалось открыть записи за этот день.", 16)
-                TextButton(onClick = { retryRead++ }) { Label("Повторить", 15, true, Berry) }
+                TextButton(onClick = read::retry) { Label("Повторить", 15, true, Berry) }
             }
             shown == null -> CircularProgressIndicator(Modifier.padding(16.dp))
             else -> LazyColumn(

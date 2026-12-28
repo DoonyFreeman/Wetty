@@ -215,10 +215,9 @@ class ProfileStore(context: Context) {
         return claimed
     }
 
-    internal suspend fun forYouData(windows: List<List<LocalDate>>): ForYouData {
-        val prefs = store.data.first()
+    internal fun observeForYou(windows: List<List<LocalDate>>) = store.data.map { prefs ->
         val bookmarks = prefs[savedArticles].orEmpty()
-        return try {
+        try {
             val symptoms = buildMap {
                 for (date in windows.flatten()) {
                     val raw = prefs[diaryKey(date)] ?: continue
@@ -229,14 +228,16 @@ class ProfileStore(context: Context) {
         } catch (_: IOException) {
             ForYouData(null, bookmarks, observationUnavailable = true)
         }
-    }
+    }.distinctUntilChanged().flowOn(Dispatchers.Default)
 
-    internal suspend fun setArticleSaved(article: Article, saved: Boolean): Set<String> = store.edit { prefs ->
-        if (prefs[complete] == null) throw IOException("Profile is unavailable")
-        val previous = prefs[savedArticles].orEmpty()
-        val updated = if (saved) previous + article.id else previous - article.id
-        if (updated.isEmpty()) prefs.remove(savedArticles) else prefs[savedArticles] = updated
-    }[savedArticles].orEmpty()
+    internal suspend fun toggleArticleSaved(article: Article) {
+        store.edit { prefs ->
+            if (prefs[complete] == null) throw IOException("Profile is unavailable")
+            val previous = prefs[savedArticles].orEmpty()
+            val updated = if (article.id in previous) previous - article.id else previous + article.id
+            if (updated.isEmpty()) prefs.remove(savedArticles) else prefs[savedArticles] = updated
+        }
+    }
 
     internal suspend fun diary(date: LocalDate): DayEntry = observeDiary(date).first()
 
@@ -245,30 +246,28 @@ class ProfileStore(context: Context) {
         .distinctUntilChanged()
         .map { raw -> raw?.let { DiaryCodec.decode(it) } ?: DayEntry() }
 
-    internal suspend fun calendarIntimacyDates(month: YearMonth, through: LocalDate): Set<LocalDate> {
+    internal fun calendarIntimacyDates(month: YearMonth, through: LocalDate) = store.data.map { prefs ->
         val lastDate = minOf(month.atEndOfMonth(), through)
-        if (lastDate < month.atDay(1)) return emptySet()
-        val prefs = store.data.first()
-        return buildSet {
+        buildSet {
+            if (lastDate < month.atDay(1)) return@buildSet
             for (day in 1..lastDate.dayOfMonth) {
                 val date = month.atDay(day)
                 val raw = prefs[diaryKey(date)] ?: continue
                 if (DiaryCodec.hasIntimacy(raw)) add(date)
             }
         }
-    }
+    }.distinctUntilChanged().flowOn(Dispatchers.Default)
 
-    internal suspend fun calendarDiaryDates(year: Int, through: LocalDate): Set<LocalDate> {
+    internal fun calendarDiaryDates(year: Int, through: LocalDate) = store.data.map { prefs ->
         val first = LocalDate.of(year, 1, 1)
         val last = minOf(LocalDate.of(year, 12, 31), through)
-        val prefs = store.data.first()
-        return buildSet {
+        buildSet {
             for (day in first.toEpochDay()..last.toEpochDay()) {
                 val date = LocalDate.ofEpochDay(day)
                 if (prefs[diaryKey(date)] != null) add(date)
             }
         }
-    }
+    }.distinctUntilChanged().flowOn(Dispatchers.Default)
 
     internal suspend fun saveDiary(date: LocalDate, entry: DayEntry) = updateDiary(date) { entry }
 

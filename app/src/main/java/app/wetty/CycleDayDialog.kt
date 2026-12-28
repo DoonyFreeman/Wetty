@@ -19,8 +19,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import kotlinx.coroutines.flow.catch
-import java.io.IOException
 import java.time.LocalDate
 
 @Composable
@@ -96,23 +94,16 @@ private fun DialDateArrow(previous: Boolean, enabled: Boolean, onClick: () -> Un
 
 @Composable
 internal fun DayMarks(store: ProfileStore, date: LocalDate, enabled: Boolean) {
-    var retry by remember { mutableIntStateOf(0) }
-    var entry by remember(retry) { mutableStateOf<DayEntry?>(null) }
-    var failed by remember(retry) { mutableStateOf(false) }
-    LaunchedEffect(store, date, retry) {
-        store.observeDiary(date).catch {
-            if (it !is IOException) throw it
-            failed = true
-        }.collect { entry = it }
-    }
+    val read = rememberRead(store, date) { store.observeDiary(date) }
+    val entry = read.data
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(Modifier.semantics { heading() }) { EditorialText("Мои отметки", 19, bold = true) }
         val badges = entry?.summaryBadges
         when {
-            failed -> {
+            read.failed -> {
                 EditorialText("Не удалось загрузить отметки.", 15)
-                TextButton(onClick = { retry++ }, enabled = enabled) { Label("Повторить", 14, true, Berry) }
+                TextButton(onClick = read::retry, enabled = enabled) { Label("Повторить", 14, true, Berry) }
             }
             badges == null -> EditorialText("Загружаем отметки…", 15)
             badges.isEmpty() -> EditorialText(

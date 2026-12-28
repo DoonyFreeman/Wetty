@@ -13,7 +13,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
-import java.io.IOException
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -127,16 +126,8 @@ private fun CalendarMonth(
     onEditPeriod: (LocalDate) -> Unit,
     onOpenDiary: (LocalDate) -> Unit
 ) {
-    var monthRetry by remember { mutableIntStateOf(0) }
-    var intimacyDates by remember(month, today, monthRetry) { mutableStateOf(emptySet<LocalDate>()) }
-    var monthFailed by remember(month, today, monthRetry) { mutableStateOf(false) }
-    LaunchedEffect(store, month, today, monthRetry) {
-        try {
-            intimacyDates = store.calendarIntimacyDates(month, today)
-        } catch (_: IOException) {
-            monthFailed = true
-        }
-    }
+    val marks = rememberRead(store, month, today) { store.calendarIntimacyDates(month, today) }
+    val intimacyDates = marks.data.orEmpty()
     val showsPeriod = forecast?.period?.let { it.start <= month.atEndOfMonth() && it.endInclusive >= month.atDay(1) } == true
     val showsFertile = forecast?.fertile?.let { it.start <= month.atEndOfMonth() && it.endInclusive >= month.atDay(1) } == true
 
@@ -164,8 +155,8 @@ private fun CalendarMonth(
                 }
             }
         }
-        if (monthFailed) {
-            TextButton(onClick = { monthRetry++ }, enabled = enabled) { Label("Повторить загрузку отметок месяца", 14, true, Berry) }
+        if (marks.failed) {
+            TextButton(onClick = marks::retry, enabled = enabled) { Label("Повторить загрузку отметок месяца", 14, true, Berry) }
         }
         if (selected > today || month <= YearMonth.from(today)) {
             CalendarDayCard(store, selected, today, profile.dayOn(selected),

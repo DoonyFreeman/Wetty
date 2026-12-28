@@ -24,8 +24,6 @@ import androidx.compose.ui.layout.layoutBounds
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.flow.catch
-import java.io.IOException
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
@@ -195,21 +193,13 @@ internal fun Today(
 
 @Composable
 private fun TodayMood(store: ProfileStore, diary: DiaryViewModel, date: LocalDate, enabled: Boolean, isToday: Boolean, onMore: () -> Unit, onJoy: () -> Unit) {
-    var joyRequested by remember { mutableStateOf(false) }
-    var entry by remember { mutableStateOf<DayEntry?>(null) }
-    var failed by remember { mutableStateOf(false) }
-    var retry by remember { mutableIntStateOf(0) }
-    LaunchedEffect(store, date, retry) {
-        failed = false
-        store.observeDiary(date).catch {
-            if (it !is IOException) throw it
-            failed = true
-        }.collect {
-            entry = it
-            if (joyRequested && it[DiaryCategory.Mood].singleOrNull() == "Радость") {
-                joyRequested = false
-                onJoy()
-            }
+    val read = rememberRead(store, date) { store.observeDiary(date) }
+    val entry = read.data
+    var joyRequested by remember(date) { mutableStateOf(false) }
+    LaunchedEffect(entry) {
+        if (joyRequested && entry?.get(DiaryCategory.Mood)?.singleOrNull() == "Радость") {
+            joyRequested = false
+            onJoy()
         }
     }
 
@@ -224,12 +214,12 @@ private fun TodayMood(store: ProfileStore, diary: DiaryViewModel, date: LocalDat
                 Label("Ещё", 14, true, Berry)
             }
         }
-        DiaryMoodChoices(entry?.get(DiaryCategory.Mood).orEmpty(), enabled && !failed && entry != null) {
+        DiaryMoodChoices(entry?.get(DiaryCategory.Mood).orEmpty(), enabled && entry != null) {
             joyRequested = it == "Радость" && entry?.get(DiaryCategory.Mood)?.singleOrNull() != it
             diary.setMood(store, date, it)
         }
-        if (failed) {
-            TextButton(onClick = { retry++ }, enabled = enabled) { Label("Повторить загрузку настроения", 14, true, Berry) }
+        if (read.failed) {
+            TextButton(onClick = read::retry, enabled = enabled) { Label("Повторить загрузку настроения", 14, true, Berry) }
         } else if (diary.moodErrorDay == date) {
             Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
                 Label("Не удалось сохранить настроение. Нажми на отметку ещё раз.", 14)

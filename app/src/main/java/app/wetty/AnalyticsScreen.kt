@@ -19,8 +19,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.flow.catch
-import java.io.IOException
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -45,30 +43,12 @@ internal fun AnalyticsScreen(
     var shownRows by rememberSaveable(range) { mutableIntStateOf(3) }
     var expandedSymptomId by rememberSaveable(range) { mutableStateOf<String?>(null) }
     val scroll = rememberScrollState()
-    var retrySymptoms by remember { mutableIntStateOf(0) }
-    var symptoms by remember(store, today, range, retrySymptoms) { mutableStateOf<SymptomAnalytics?>(null) }
-    var symptomsFailed by remember(store, today, range, retrySymptoms) { mutableStateOf(false) }
-    LaunchedEffect(store, today, range, retrySymptoms) {
-        store.observeSymptomAnalytics(range, today).catch {
-            if (it !is IOException) throw it
-            symptomsFailed = true
-        }.collect { symptoms = it }
-    }
-
-    var retryMeasurements by remember { mutableIntStateOf(0) }
-    var measurements by remember(store, today, range, retryMeasurements) {
-        mutableStateOf<Map<MeasurementKind, List<MeasurementPoint>>?>(null)
-    }
-    var measurementsFailed by remember(store, today, range, retryMeasurements) { mutableStateOf(false) }
-    LaunchedEffect(store, today, range, retryMeasurements) {
-        store.observeMeasurements(range, today).catch {
-            if (it !is IOException) throw it
-            measurementsFailed = true
-        }.collect { measurements = it }
-    }
+    var showSummary by rememberSaveable(range) { mutableStateOf(false) }
+    val symptoms = rememberRead(store, today, range) { store.observeSymptomAnalytics(range, today) }
+    val measurements = rememberRead(store, today, range) { store.observeMeasurements(range, today) }
 
     // A shorter loading layout would clamp the saved scroll offset before the cards return.
-    val waitingForHistory = symptoms == null && !symptomsFailed || measurements == null && !measurementsFailed
+    val waitingForHistory = symptoms.loading || measurements.loading
     if (waitingForHistory && scroll.value > 0) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             CircularProgressIndicator()
@@ -78,7 +58,6 @@ internal fun AnalyticsScreen(
 
     val summary = remember(periods, today, range) { periods.cycleSummary(today, range) }
     val cycles = summary.cycles
-    var showSummary by rememberSaveable(range) { mutableStateOf(false) }
     val current = periods.lastOrNull { it.start <= today }
     Column(
         Modifier.fillMaxSize().verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
@@ -172,12 +151,12 @@ internal fun AnalyticsScreen(
             }
         }
         SymptomAnalyticsCards(
-            symptoms, symptomsFailed, today, range, expandedSymptomId,
+            symptoms.data, symptoms.failed, today, range, expandedSymptomId,
             onExpandedChange = { expandedSymptomId = it },
-            onRetry = { retrySymptoms++ },
+            onRetry = symptoms::retry,
             openDiary = openDiary
         )
-        MeasurementAnalyticsCard(measurements, measurementsFailed, range, today) { retryMeasurements++ }
+        MeasurementAnalyticsCard(measurements.data, measurements.failed, range, today) { measurements.retry() }
     }
 }
 

@@ -18,7 +18,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
-import java.io.IOException
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.TextStyle
@@ -35,16 +34,8 @@ internal fun CalendarYear(
 ) {
     var yearSelection by rememberSaveable { mutableIntStateOf(viewedMonth.year) }
     val year = minOf(yearSelection, today.year)
-    var retry by remember { mutableIntStateOf(0) }
-    var diaryDates by remember(year, today, retry) { mutableStateOf<Set<LocalDate>?>(null) }
-    var failed by remember(year, today, retry) { mutableStateOf(false) }
-    LaunchedEffect(store, year, today, retry) {
-        try {
-            diaryDates = store.calendarDiaryDates(year, today)
-        } catch (_: IOException) {
-            failed = true
-        }
-    }
+    val marks = rememberRead(store, year, today) { store.calendarDiaryDates(year, today) }
+    val diaryDates = marks.data
 
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         CalendarArrow("Предыдущий год", previous = true, enabled = enabled) { yearSelection = year - 1 }
@@ -73,8 +64,8 @@ internal fun CalendarYear(
             Label("Запись в дневнике", 14)
         }
     }
-    if (failed) {
-        TextButton(onClick = { retry++ }, enabled = enabled) { Label("Повторить загрузку записей", 14, true, Berry) }
+    if (marks.failed) {
+        TextButton(onClick = marks::retry, enabled = enabled) { Label("Повторить загрузку записей", 14, true, Berry) }
     } else if (diaryDates == null) {
         Label("Загружаем записи…", 14)
     }

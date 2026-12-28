@@ -28,7 +28,9 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.time.LocalDate
 
@@ -45,9 +47,8 @@ internal fun ForYouScreen(
     openDiary: (LocalDate) -> Unit
 ) {
     val windows = remember(periods, today) { periods.observationWindows(today).takeLast(recentObservationCycles) }
-    var data by remember { mutableStateOf<ForYouData?>(null) }
-    var loadFailed by remember { mutableStateOf(false) }
-    var retry by remember { mutableIntStateOf(0) }
+    val read = rememberRead(store, windows) { store.observeForYou(windows) }
+    val loadFailed = read.failed
     var bookmarkFailed by remember { mutableStateOf(false) }
     var writing by remember { mutableStateOf(false) }
     var section by rememberSaveable { mutableStateOf(LibraryTab.Featured) }
@@ -56,25 +57,15 @@ internal fun ForYouScreen(
     val lists = rememberSaveableStateHolder()
     val scope = rememberCoroutineScope()
 
-    LaunchedEffect(windows, retry) {
-        data = null
-        loadFailed = false
-        try {
-            data = store.forYouData(windows)
-        } catch (_: IOException) {
-            loadFailed = true
-        }
-    }
-
     fun toggle(item: Article) {
-        val existing = data ?: return
-        if (writing) return
+        if (writing || read.data == null) return
         writing = true
         bookmarkFailed = false
         scope.launch {
             try {
-                val bookmarks = store.setArticleSaved(item, item.id !in existing.bookmarks)
-                data = data?.copy(bookmarks = bookmarks)
+                withContext(NonCancellable) {
+                    store.toggleArticleSaved(item)
+                }
             } catch (_: IOException) {
                 bookmarkFailed = true
             } finally {
@@ -96,7 +87,7 @@ internal fun ForYouScreen(
     Column(Modifier.fillMaxSize()) {
         val currentArticle = article
         val currentEvidence = evidence
-        val content = data
+        val content = read.data
         val canBookmark = content != null && !writing && !overlayOpen
         Row(
             Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 6.dp),
@@ -142,14 +133,14 @@ internal fun ForYouScreen(
                     else "Не удалось изменить закладку. Нажми на неё ещё раз.",
                     14, Modifier.weight(1f), color = Berry
                 )
-                if (loadFailed) TextButton(onClick = { retry++ }) { Label("Повторить", 14, true, Berry) }
+                if (loadFailed) TextButton(onClick = read::retry) { Label("Повторить", 14, true, Berry) }
             }
         }
         when {
             currentArticle != null -> key(currentArticle) { ArticleReader(currentArticle) }
             currentEvidence != null -> ObservationSources(
                 content?.observation?.takeIf { it.symptom == currentEvidence },
-                loading = content == null && !loadFailed,
+                loading = read.loading,
                 openDiary = openDiary
             )
             else -> {
@@ -162,7 +153,7 @@ internal fun ForYouScreen(
                     }
                 }
                 lists.SaveableStateProvider(section.name) {
-                    if (section == LibraryTab.Featured && content == null && !loadFailed) {
+                    if (section == LibraryTab.Featured && read.loading) {
                         EditorialText(
                             "Загружаем подборку…", 15,
                             Modifier.padding(16.dp).semantics { liveRegion = LiveRegionMode.Polite }
