@@ -17,13 +17,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.catch
 import java.io.IOException
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import kotlin.math.roundToLong
 
 internal val analyticsLocale: Locale = Locale.forLanguageTag("ru")
 private val historyMonth = DateTimeFormatter.ofPattern("LLLL", analyticsLocale)
@@ -76,7 +76,9 @@ internal fun AnalyticsScreen(
         return
     }
 
-    val cycles = remember(periods, today, range) { periods.completedCycles(today, range) }
+    val summary = remember(periods, today, range) { periods.cycleSummary(today, range) }
+    val cycles = summary.cycles
+    var showSummary by rememberSaveable(range) { mutableStateOf(false) }
     val current = periods.lastOrNull { it.start <= today }
     Column(
         Modifier.fillMaxSize().verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
@@ -95,7 +97,7 @@ internal fun AnalyticsScreen(
         }
         Column(Modifier.fillMaxWidth().roseFramedGlass().padding(15.dp)) {
             Box(Modifier.semantics { heading() }) { Label("Длина цикла", 23, true) }
-            if (cycles.isEmpty()) {
+            if (summary.averageDays == null) {
                 Spacer(Modifier.height(8.dp))
                 Label(
                     if (periods.size < 2) "График появится после двух отметок начала."
@@ -104,12 +106,26 @@ internal fun AnalyticsScreen(
                 )
             } else {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                    Label(daysLabel(cycles.map { it.days }.average().roundToLong()), 34, true, Berry)
+                    Label(daysLabel(summary.averageDays), 34, true, Berry)
                     Label("в среднем", 16)
                 }
                 CycleChart(cycles)
-                val count = cycles.size
-                Label("Завершённые циклы · $count", 13)
+            }
+            if (cycles.isNotEmpty() || summary.bleedingCount > 0) {
+                FlowRow(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    itemVerticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (cycles.isNotEmpty()) Label("Завершённые циклы · ${cycles.size}", 13)
+                    TextButton(
+                        onClick = { showSummary = !showSummary }, enabled = !saving,
+                        modifier = Modifier.semantics { stateDescription = if (showSummary) "Раскрыто" else "Свёрнуто" }
+                    ) {
+                        Label(if (showSummary) "Скрыть сводку" else "Сводка", 15, true, Berry)
+                    }
+                }
+                if (showSummary) CycleDetails(summary)
             }
         }
         Column(Modifier.fillMaxWidth().roseFramedGlass().padding(horizontal = 15.dp, vertical = 10.dp)) {
@@ -200,5 +216,37 @@ private fun LegendItem(title: String, color: Color) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Box(Modifier.size(9.dp).background(color, Capsule))
         Label(title, 12)
+    }
+}
+
+@Composable
+private fun CycleDetails(summary: CycleSummary) {
+    Column(
+        Modifier.fillMaxWidth().background(Color.White.copy(alpha = .46f),
+            androidx.compose.foundation.shape.RoundedCornerShape(18.dp)).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        summary.lastDays?.let { SummaryValue("Последний завершённый цикл", daysLabel(it)) }
+        summary.shortest?.let { SummaryValue("Самый короткий", daysLabel(it)) }
+        summary.longest?.let { SummaryValue("Самый длинный", daysLabel(it)) }
+        summary.spread?.let { SummaryValue("Разница", daysLabel(it)) }
+        if (summary.averageBleedingDays == null) {
+            EditorialText("Для расчёта длительности месячных нужна дата окончания.", 14)
+        } else {
+            SummaryValue("Месячные в среднем", daysLabel(summary.averageBleedingDays))
+            EditorialText("Записей с известным концом ·\u00a0${summary.bleedingCount}", 14)
+        }
+    }
+}
+
+@Composable
+private fun SummaryValue(title: String, value: String) {
+    FlowRow(
+        Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
+        horizontalArrangement = Arrangement.SpaceBetween,
+        itemVerticalAlignment = Alignment.CenterVertically
+    ) {
+        EditorialText(title, 15, Modifier.padding(end = 8.dp))
+        EditorialText(value, 15, bold = true, color = Berry)
     }
 }

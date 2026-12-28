@@ -2,7 +2,6 @@ package app.wetty
 
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import kotlin.math.roundToLong
 
 internal enum class ReportSection(val title: String, val categories: List<DiaryCategory> = emptyList()) {
     Summary("Сводка по циклам"),
@@ -39,13 +38,12 @@ internal data class CycleReport(val from: LocalDate?, val through: LocalDate, va
         ): CycleReport {
             val since = range.months?.let(today::minusMonths)
             fun inRange(date: LocalDate) = (since == null || date >= since) && date <= today
-            val history = periods.filter { inRange(it.start) }
-            val cycles = periods.completedCycles(today, range)
+            val summary = periods.cycleSummary(today, range)
             val diaryDays = diary.filterKeys(::inRange).toSortedMap()
             val blocks = ReportSection.entries.filter { it in sections }.map { section ->
                 val rows = when (section) {
-                    ReportSection.Summary -> summary(cycles, history, today)
-                    ReportSection.History -> history.map { period ->
+                    ReportSection.Summary -> summary.reportRows()
+                    ReportSection.History -> summary.history.map { period ->
                         val end = period.end?.takeIf { it <= today }
                         val ending = end?.format(reportDate) ?: "конец не указан"
                         val duration = period.bleedingDays?.takeIf { end != null }?.let { " · ${daysLabel(it)}" }.orEmpty()
@@ -76,23 +74,19 @@ internal data class CycleReport(val from: LocalDate?, val through: LocalDate, va
             return CycleReport(since, today, blocks)
         }
 
-        private fun summary(cycles: List<CompletedCycle>, history: List<Period>, today: LocalDate): List<String> {
-            val lengths = cycles.map { it.days }
-            val bleeding = history.filter { it.end != null && it.end <= today }.mapNotNull { it.bleedingDays }
-            return buildList {
-                if (lengths.isNotEmpty()) {
-                    add("Завершённых циклов · ${lengths.size}")
-                    add("Средняя длина цикла · ${daysLabel(lengths.average().roundToLong())}")
-                    add("Последний завершённый цикл · ${daysLabel(lengths.last())}")
-                    add("Минимум · ${daysLabel(lengths.min())}, максимум · ${daysLabel(lengths.max())}")
-                    add("Разница между минимумом и максимумом · ${daysLabel(lengths.max() - lengths.min())}")
-                } else if (bleeding.isNotEmpty()) {
-                    add("Завершённых циклов за этот период нет.")
-                }
-                if (bleeding.isNotEmpty()) {
-                    add("Средняя длительность месячных · ${daysLabel(bleeding.average().roundToLong())}")
-                    add("Записей с известным концом · ${bleeding.size}")
-                }
+        private fun CycleSummary.reportRows(): List<String> = buildList {
+            if (averageDays != null) {
+                add("Завершённых циклов · ${cycles.size}")
+                add("Средняя длина цикла · ${daysLabel(averageDays)}")
+                add("Последний завершённый цикл · ${daysLabel(checkNotNull(lastDays))}")
+                add("Минимум · ${daysLabel(checkNotNull(shortest))}, максимум · ${daysLabel(checkNotNull(longest))}")
+                add("Разница между минимумом и максимумом · ${daysLabel(checkNotNull(spread))}")
+            } else if (bleedingCount > 0) {
+                add("Завершённых циклов за этот период нет.")
+            }
+            if (averageBleedingDays != null) {
+                add("Средняя длительность месячных · ${daysLabel(averageBleedingDays)}")
+                add("Записей с известным концом · $bleedingCount")
             }
         }
     }
