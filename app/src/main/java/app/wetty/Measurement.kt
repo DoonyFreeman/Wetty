@@ -11,8 +11,8 @@ internal enum class MeasurementKind(val id: String, val title: String, val unit:
 }
 
 @JvmInline
-internal value class Measurement private constructor(private val hundredths: Int) {
-    val decimal: String get() = BigDecimal.valueOf(hundredths.toLong(), 2).stripTrailingZeros().toPlainString()
+internal value class Measurement private constructor(val hundredths: Int) {
+    val decimal: String get() = formatHundredths(hundredths)
     val localized: String get() = decimal.replace('.', ',')
 
     companion object {
@@ -27,3 +27,6 @@ internal value class Measurement private constructor(private val hundredths: Int
         }
     }
 }
+
+internal fun formatHundredths(hundredths: Int): String =
+    BigDecimal.valueOf(hundredths.toLong(), 2).stripTrailingZeros().toPlainString()

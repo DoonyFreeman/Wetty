@@ -127,19 +127,38 @@ class ProfileStore(context: Context) {
             SymptomAnalytics(stats, windows.size, findObservations(windows, stats.marksByDate))
         }.distinctUntilChanged().flowOn(Dispatchers.Default)
 
+    internal fun observeMeasurements(range: AnalyticsRange, today: LocalDate) = store.data
+        .map { prefs ->
+            val from = range.months?.let(today::minusMonths)
+            val measurements = mutableMapOf<MeasurementKind, MutableList<MeasurementPoint>>()
+            try {
+                for ((date, raw) in prefs.diaryRecords(from, today)) {
+                    JSONObject(raw).readMeasurements().forEach { (kind, value) ->
+                        measurements.getOrPut(kind) { mutableListOf() }.add(MeasurementPoint(date, value))
+                    }
+                }
+            } catch (_: JSONException) {
+                throw IOException("Could not read the diary measurements")
+            }
+            measurements
+        }.distinctUntilChanged().flowOn(Dispatchers.Default)
+
     private fun Preferences.readDiaryRange(
         from: LocalDate?,
         today: LocalDate,
         categories: Set<DiaryCategory>
-    ): Map<LocalDate, DayEntry> = if (categories.isEmpty()) emptyMap() else buildMap {
+    ): Map<LocalDate, DayEntry> = if (categories.isEmpty()) emptyMap() else
+        diaryRecords(from, today).associate { (date, raw) -> date to readDiary(raw, categories) }
+
+    private fun Preferences.diaryRecords(from: LocalDate?, through: LocalDate) = sequence {
         val firstDay = from?.toEpochDay() ?: LocalDate.MIN.toEpochDay()
-        val lastDay = today.toEpochDay()
+        val lastDay = through.toEpochDay()
         for ((key, raw) in asMap()) {
             if (!key.name.startsWith(diaryPrefix)) continue
             val epoch = key.name.removePrefix(diaryPrefix).toLongOrNull() ?: continue
             if (epoch !in firstDay..lastDay) continue
             val entry = raw as? String ?: throw IOException("Could not read the diary entry")
-            put(LocalDate.ofEpochDay(epoch), readDiary(entry, categories))
+            yield(LocalDate.ofEpochDay(epoch) to entry)
         }
     }
 

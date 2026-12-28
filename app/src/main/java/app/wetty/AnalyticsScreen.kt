@@ -106,8 +106,21 @@ internal fun AnalyticsScreen(
         }.collect { symptoms = it }
     }
 
-    // A shorter loading layout would clamp the saved scroll offset before the dates return.
-    if (symptoms == null && !symptomsFailed && scroll.value > 0) {
+    var retryMeasurements by remember { mutableIntStateOf(0) }
+    var measurements by remember(store, today, range, retryMeasurements) {
+        mutableStateOf<Map<MeasurementKind, List<MeasurementPoint>>?>(null)
+    }
+    var measurementsFailed by remember(store, today, range, retryMeasurements) { mutableStateOf(false) }
+    LaunchedEffect(store, today, range, retryMeasurements) {
+        store.observeMeasurements(range, today).catch {
+            if (it !is IOException) throw it
+            measurementsFailed = true
+        }.collect { measurements = it }
+    }
+
+    // A shorter loading layout would clamp the saved scroll offset before the cards return.
+    val waitingForHistory = symptoms == null && !symptomsFailed || measurements == null && !measurementsFailed
+    if (waitingForHistory && scroll.value > 0) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             CircularProgressIndicator()
         }
@@ -199,6 +212,7 @@ internal fun AnalyticsScreen(
                 Label("›", 23, true, Berry)
             }
         }
+        MeasurementAnalyticsCard(measurements, measurementsFailed, range, today) { retryMeasurements++ }
     }
 }
 
