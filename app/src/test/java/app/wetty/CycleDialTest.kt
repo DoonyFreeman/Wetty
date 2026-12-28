@@ -12,6 +12,18 @@ class CycleDialTest {
     )
     private val periods = listOf(Period(first.minusDays(28), first.minusDays(24)), Period(first, first.plusDays(4)))
 
+    @Test fun shortHistoriesKeepAFullDialWithoutInventingDates() {
+        for (length in listOf(1, 3, 10, 28, 45, 60)) {
+            val window = CycleDialWindow(first, first.plusDays(length - 1L))
+            val ticks = window.tickDates()
+            assertTrue(ticks.size >= 48)
+            assertEquals(List(length) { first.plusDays(it.toLong()) }, ticks.filterNotNull())
+            ticks.forEachIndexed { index, date ->
+                if (date != null) assertEquals(date, window.dateAtAngle(360.0 * index / ticks.size))
+            }
+        }
+    }
+
     @Test fun historicalRingEndsBeforeNextRecordedCycle() {
         val window = periods.cycleDialWindow(first.minusDays(2), today, estimate)!!
         assertEquals(first.minusDays(28), window.first)

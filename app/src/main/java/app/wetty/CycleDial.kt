@@ -21,6 +21,17 @@ internal fun List<Period>.cycleDate(date: LocalDate, forecast: CalendarForecast?
 internal data class CycleDialWindow(val first: LocalDate, val last: LocalDate) {
     val days = DAYS.between(first, last) + 1
 
+    // Empty slots complete the visual track without adding days to the cycle.
+    fun tickDates(): List<LocalDate?> {
+        val count = days.coerceIn(60, 72).toInt()
+        if (days > count) return List(count) { dateAtAngle(360.0 * it / count) }
+        val slots = MutableList<LocalDate?>(count) { null }
+        repeat(days.toInt()) { index ->
+            slots[(index * count.toDouble() / days).roundToLong().toInt()] = first.plusDays(index.toLong())
+        }
+        return slots
+    }
+
     fun angleOf(date: LocalDate): Float = (360.0 * DAYS.between(first, date) / days).toFloat()
 
     fun dateAtAngle(angle: Double): LocalDate {

@@ -8,7 +8,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -30,10 +35,10 @@ import java.io.IOException
 import java.time.LocalDate
 
 private val moods = mapOf(
-    "Радость" to R.drawable.wetty_mood_joy,
-    "Спокойствие" to R.drawable.wetty_mood_calm,
-    "Удивление" to R.drawable.wetty_mood_surprise,
-    "Грусть" to R.drawable.wetty_mood_sad
+    "Радость" to Pair(R.drawable.wetty_mood_joy, R.drawable.wetty_mood_joy_static),
+    "Спокойствие" to Pair(R.drawable.wetty_mood_calm, R.drawable.wetty_mood_calm_static),
+    "Удивление" to Pair(R.drawable.wetty_mood_surprise, R.drawable.wetty_mood_surprise_static),
+    "Грусть" to Pair(R.drawable.wetty_mood_sad, R.drawable.wetty_mood_sad_static)
 )
 
 @Composable
@@ -141,7 +146,7 @@ internal fun DiaryScreen(
                     ) {
                         when (category) {
                             DiaryCategory.Mood -> DiaryMoodChoices(shown[category], enabled) { name ->
-                                save(shown.toggle(category, name))
+                                save(shown.withMood(name))
                             }
                             DiaryCategory.Symptoms -> SymptomSection(
                                 shown.recordedSymptoms, enabled,
@@ -290,24 +295,51 @@ internal fun DiaryScreen(
 }
 
 @Composable
-internal fun DiaryMoodChoices(selected: List<String>, enabled: Boolean, onToggle: (String) -> Unit) {
-    val palette = LocalWettyPalette.current
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        moods.forEach { (name, image) ->
-            val active = name in selected
-            Column(
-                Modifier.heightIn(min = 48.dp)
-                    .background(if (active) palette.glassTint else Color.White.copy(alpha = .64f), Capsule)
-                    .border(1.dp, if (active) Berry else Color.White, Capsule)
-                    .toggleable(active, enabled = enabled, role = Role.Checkbox) { onToggle(name) }
-                    .padding(horizontal = 7.dp, vertical = 5.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Image(painterResource(image), null, Modifier.size(34.dp))
-                Label(name, 12, active)
+internal fun DiaryMoodChoices(selected: List<String>, enabled: Boolean, onSelect: (String?) -> Unit) {
+    var reaction by remember { mutableStateOf<String?>(null) }
+    val current = selected.singleOrNull()
+    if (selected.size > 1) {
+        Label("Ранее отмечено: ${selected.distinct().joinToString()}. Новый выбор заменит эти отметки.", 14)
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val compact = maxWidth / LocalDensity.current.fontScale < 304.dp
+        Column(Modifier.fillMaxWidth().selectableGroup()) {
+            moods.entries.chunked(if (compact) 2 else 4).forEach { row ->
+                Row(Modifier.fillMaxWidth()) {
+                    row.forEach { (name, artwork) ->
+                        val active = current == name
+                        Column(
+                            Modifier.weight(if (!compact && name == "Спокойствие") 1.25f else 1f)
+                                .clip(RoundedCornerShape(14.dp))
+                                .selectable(active, enabled, role = Role.RadioButton) {
+                                    if (!active) {
+                                        reaction = name
+                                        onSelect(name)
+                                    }
+                                }
+                                .padding(vertical = 2.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Box(
+                                Modifier.size(56.dp).then(
+                                    if (active) Modifier.background(Color.White.copy(.65f), Capsule).border(2.dp, Berry, Capsule)
+                                    else Modifier
+                                ), contentAlignment = Alignment.Center
+                            ) {
+                                WettyArtwork(artwork.first, artwork.second, Modifier.size(52.dp),
+                                    active = active && reaction == name, onFinished = { reaction = null })
+                            }
+                            Label(name, 12, active, if (active) Berry else Plum)
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (current != null) {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            TextButton(onClick = { onSelect(null) }, enabled = enabled) {
+                Label("Снять отметку", 14, true, Berry)
             }
         }
     }
@@ -320,7 +352,9 @@ private fun DiarySummary(entry: DayEntry) {
         "Отмечено отсутствие симптома".takeIf { SymptomMark.Absent in entry.recordedSymptoms.values }
     )
     Box(Modifier.fillMaxWidth()) {
-        Column(Modifier.fillMaxWidth().padding(top = 14.dp).glass().padding(16.dp)) {
+        val peek = Modifier.align(Alignment.TopEnd).padding(end = 16.dp).size(66.dp)
+        Image(painterResource(R.drawable.wetty_peek_in_static_back), null, peek)
+        Column(Modifier.fillMaxWidth().padding(top = 43.dp).glass().padding(16.dp)) {
             Label("Мои отметки", 21, true)
             Spacer(Modifier.height(6.dp))
             if (badges.isEmpty()) {
@@ -329,10 +363,7 @@ private fun DiarySummary(entry: DayEntry) {
                 DiaryBadges(badges)
             }
         }
-        Image(
-            painterResource(R.drawable.wetty_peek), null,
-            Modifier.align(Alignment.TopEnd).padding(end = 16.dp).size(width = 64.dp, height = 48.dp)
-        )
+        Image(painterResource(R.drawable.wetty_peek_in_static_front), null, peek)
     }
 }
 

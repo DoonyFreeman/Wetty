@@ -317,8 +317,8 @@ class ProfileStore(context: Context) {
 
     internal suspend fun saveDiary(date: LocalDate, entry: DayEntry) = updateDiary(date) { entry }
 
-    internal suspend fun toggleDiaryMood(date: LocalDate, mood: String) = updateDiary(date) { raw ->
-        (raw?.let { readDiary(it) } ?: DayEntry()).toggle(DiaryCategory.Mood, mood)
+    internal suspend fun setDiaryMood(date: LocalDate, mood: String?) = updateDiary(date) { raw ->
+        (raw?.let { readDiary(it) } ?: DayEntry()).withMood(mood)
     }
 
     private suspend fun updateDiary(date: LocalDate, update: (String?) -> DayEntry) {

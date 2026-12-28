@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -72,6 +73,8 @@ internal fun RoseBottomBar(
     ) {
         val compact = maxWidth < 335.dp
         val addSlot = if (compact) 52.dp else 62.dp
+        // Let long labels shrink to the available tab width at large accessibility scales.
+        val minLabelSize = with(LocalDensity.current) { minOf(9f, 10.dp.toSp().value).sp }
         val tabWidth = (maxWidth - addSlot) / MainTab.entries.size
         val offset by animateDpAsState(
             tabWidth * selected.ordinal + (if (selected.ordinal >= 2) addSlot else 0.dp),
@@ -136,7 +139,7 @@ internal fun RoseBottomBar(
                             lineHeight = 13.sp, color = tint, textAlign = TextAlign.Center
                         ),
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 11.sp)
+                        autoSize = TextAutoSize.StepBased(minFontSize = minLabelSize, maxFontSize = 11.sp)
                     )
                 }
             }

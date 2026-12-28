@@ -72,13 +72,13 @@ internal class DiaryViewModel : ViewModel() {
         }
     }
 
-    fun toggleMood(store: ProfileStore, date: LocalDate, mood: String) {
+    fun setMood(store: ProfileStore, date: LocalDate, mood: String?) {
         if (saving || pending != null) return
         moodErrorDay = null
         saving = true
         viewModelScope.launch {
             try {
-                store.toggleDiaryMood(date, mood)
+                store.setDiaryMood(date, mood)
             } catch (_: IOException) {
                 moodErrorDay = date
             } finally {

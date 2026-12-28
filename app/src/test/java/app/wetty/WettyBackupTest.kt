@@ -156,7 +156,7 @@ class WettyBackupTest {
 
         val restored = readWettyBackup(ByteArrayInputStream(file), password, today).diary.getValue(today)
         assertEquals(legacy, restored)
-        val withMood = restored.toggle(DiaryCategory.Mood, "Радость")
+        val withMood = restored.withMood("Радость")
         assertEquals(listOf(IntimacyEvent()), withMood.recordedIntimacy)
         val removed = withMood.editIntimacyEvent(0, null)
         assertFalse(removed.hasIntimacy)

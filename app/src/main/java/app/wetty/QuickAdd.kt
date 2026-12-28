@@ -16,7 +16,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -24,7 +24,6 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -61,7 +60,9 @@ internal fun BoxScope.QuickAddOverlay(
         visible = adding,
         modifier = Modifier.align(Alignment.BottomCenter),
         enter = fadeIn(tween(160)) + slideInVertically(tween(210, easing = FastOutSlowInEasing)) { it / 9 },
-        exit = fadeOut(tween(110)) + slideOutVertically(tween(145, easing = FastOutSlowInEasing)) { it / 11 }
+        // Both exit layers use 12 frames at 15 ms. Keep the card mounted while they retreat.
+        exit = fadeOut(tween(125, delayMillis = 115)) +
+            slideOutVertically(tween(240, easing = FastOutSlowInEasing)) { it / 11 }
     ) {
         Column(
             Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(horizontal = 12.dp)
@@ -69,8 +70,23 @@ internal fun BoxScope.QuickAddOverlay(
         ) {
             val shape = RoundedCornerShape(34.dp)
             Box(Modifier.fillMaxWidth()) {
+                val peek = Modifier.align(Alignment.TopEnd).padding(end = 26.dp).size(106.dp)
+                var arrived by remember { mutableStateOf(false) }
+                var departed by remember(adding) { mutableStateOf(false) }
+                // Closing mid-entrance keeps the current frames under the panel fade.
+                val playExit = remember(adding) { !adding && arrived }
+                val layers = wettyClips(
+                    if (playExit) !departed else !arrived,
+                    if (playExit) R.drawable.wetty_peek_out_back else R.drawable.wetty_peek_in_back,
+                    if (playExit) R.drawable.wetty_peek_out_front else R.drawable.wetty_peek_in_front
+                ) {
+                    if (playExit) departed = true else arrived = true
+                }
+                val showPeek = layers.isNotEmpty() || (arrived && !departed) ||
+                    !LocalWettyMotion.current || !android.animation.ValueAnimator.areAnimatorsEnabled()
+                if (showPeek) WettyLayer(layers.getOrNull(0), R.drawable.wetty_peek_in_static_back, peek)
                 Column(
-                    Modifier.padding(top = 62.dp).fillMaxWidth()
+                    Modifier.padding(top = 69.dp).fillMaxWidth()
                         .shadow(8.dp, shape, ambientColor = Berry, spotColor = Berry.copy(alpha = .40f))
                         .background(
                             Brush.verticalGradient(listOf(
@@ -121,11 +137,7 @@ internal fun BoxScope.QuickAddOverlay(
                         }
                     }
                 }
-                Image(
-                    painterResource(R.drawable.wetty_peek), null,
-                    Modifier.align(Alignment.TopEnd).padding(end = 34.dp).size(width = 97.dp, height = 72.dp),
-                    contentScale = ContentScale.Fit
-                )
+                if (showPeek) WettyLayer(layers.getOrNull(1), R.drawable.wetty_peek_in_static_front, peek)
             }
         }
     }

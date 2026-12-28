@@ -53,6 +53,12 @@ internal fun Today(
 ) {
     val viewport = remember { LayoutBoundsHolder() }
     var showCycleDetails by rememberSaveable { mutableStateOf(false) }
+    var reaction by remember { mutableStateOf<Int?>(null) }
+    var previousPeriods by remember { mutableStateOf(profile.periods) }
+    LaunchedEffect(profile.periods) {
+        if (previousPeriods != profile.periods) reaction = R.drawable.wetty_save
+        previousPeriods = profile.periods
+    }
     val lastStart = profile.lastStart
     val starts = remember(profile.periods) { profile.periods.mapTo(mutableSetOf()) { it.start } }
     val cycleDate = profile.periods.cycleDate(selected, forecast)
@@ -70,7 +76,7 @@ internal fun Today(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(top = 8.dp, start = 6.dp),
+            Modifier.fillMaxWidth().padding(start = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(Modifier.weight(1f).semantics { heading() }) {
@@ -85,7 +91,7 @@ internal fun Today(
         TextButton(
             onClick = { onOpenCalendar(selected) },
             enabled = !saving,
-            modifier = Modifier.padding(vertical = 5.dp).semantics { contentDescription = "Открыть календарь" },
+            modifier = Modifier.semantics { contentDescription = "Открыть календарь" },
             contentPadding = PaddingValues(0.dp)
         ) {
             Box(Modifier.background(Color(0xFFFAD1E3), Capsule).padding(horizontal = 18.dp, vertical = 7.dp)) {
@@ -97,7 +103,7 @@ internal fun Today(
             TextButton(onClick = { onSelectDate(today) }, enabled = !saving) { Label("Сегодня", 15, true, Berry) }
         }
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(4.dp))
         TodayCycleDial(
             window, profile.periods, forecast, today, selected,
             day = recordedPeriod?.let { ChronoUnit.DAYS.between(it.start, selected) + 1 } ?: cycleDay,
@@ -105,6 +111,8 @@ internal fun Today(
             status = cycleDate.title(selected),
             countdown = expectedStart?.let { ChronoUnit.DAYS.between(today, it) },
             viewport = viewport,
+            reaction = reaction,
+            onReactionEnd = { reaction = null },
             canBlink = canBlink && !showCycleDetails && profile.preferences.animateWetty,
             enabled = !saving,
             onSelectDate = { date ->
@@ -139,7 +147,11 @@ internal fun Today(
         ) {
             onMark(recordedPeriod?.start ?: selected)
         }
-        key(selected) { TodayMood(store, diary, selected, enabled = !saving) }
+        key(selected) {
+            TodayMood(store, diary, selected, enabled = !saving, isToday = selected == today) {
+                reaction = R.drawable.wetty_hop_joy
+            }
+        }
         if (profile.preferences.calendarForecast) {
             TodayForecastCard(forecast, today, enabled = !saving, onOpenForecast = onOpenCalendar)
         }
@@ -161,7 +173,10 @@ internal fun Today(
             forecastEnabled = profile.preferences.calendarForecast,
             hasForecast = forecast != null,
             onSelectDate = onSelectDate,
-            onClose = { showCycleDetails = false },
+            onClose = {
+                showCycleDetails = false
+                reaction = R.drawable.wetty_return_smile
+            },
             onOpenDiary = {
                 showCycleDetails = false
                 onOpenDiary(selected)
@@ -171,7 +186,8 @@ internal fun Today(
 }
 
 @Composable
-private fun TodayMood(store: ProfileStore, diary: DiaryViewModel, date: LocalDate, enabled: Boolean) {
+private fun TodayMood(store: ProfileStore, diary: DiaryViewModel, date: LocalDate, enabled: Boolean, isToday: Boolean, onJoy: () -> Unit) {
+    var joyRequested by remember { mutableStateOf(false) }
     var entry by remember { mutableStateOf<DayEntry?>(null) }
     var failed by remember { mutableStateOf(false) }
     var retry by remember { mutableIntStateOf(0) }
@@ -180,16 +196,25 @@ private fun TodayMood(store: ProfileStore, diary: DiaryViewModel, date: LocalDat
         store.observeDiary(date).catch {
             if (it !is IOException) throw it
             failed = true
-        }.collect { entry = it }
+        }.collect {
+            entry = it
+            if (joyRequested && it[DiaryCategory.Mood].singleOrNull() == "Радость") {
+                joyRequested = false
+                onJoy()
+            }
+        }
     }
 
     Column(
-        Modifier.fillMaxWidth(.94f).padding(top = 14.dp),
+        Modifier.fillMaxWidth(.94f).padding(top = 10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Box(Modifier.semantics { heading() }) { Label("Настроение", 18, true) }
+        Box(Modifier.fillMaxWidth().semantics { heading() }, contentAlignment = Alignment.Center) {
+            Label(if (isToday) "Как ты сегодня?" else "Настроение", 18, true)
+        }
         DiaryMoodChoices(entry?.get(DiaryCategory.Mood).orEmpty(), enabled && !failed && entry != null) {
-            diary.toggleMood(store, date, it)
+            joyRequested = it == "Радость" && entry?.get(DiaryCategory.Mood)?.singleOrNull() != it
+            diary.setMood(store, date, it)
         }
         if (failed) {
             TextButton(onClick = { retry++ }, enabled = enabled) { Label("Повторить загрузку настроения", 14, true, Berry) }
@@ -313,7 +338,7 @@ private fun TodayWeek(
                             if (date in starts) append(", начало месячных")
                         }
                     }
-                    .heightIn(min = 60.dp).padding(vertical = 5.dp),
+                    .heightIn(min = 52.dp).padding(vertical = 3.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {

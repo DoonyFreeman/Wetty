@@ -1,6 +1,5 @@
 package app.wetty
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -12,7 +11,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -26,7 +24,11 @@ internal fun InsightCard(observation: CycleObservation, open: () -> Unit) {
     Column(Modifier.fillMaxWidth().roseFramedGlass().padding(15.dp)) {
         EditorialText("Ветти заметила", 23, Modifier.semantics { heading() }, bold = true)
         BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 7.dp)) {
-            val artwork = painterResource(R.drawable.wetty_reading)
+            @Composable
+            fun Reading(modifier: Modifier) {
+                WettyArtwork(R.drawable.wetty_read_look, R.drawable.wetty_read_look_static,
+                    modifier, entry = R.drawable.wetty_read_look_entry)
+            }
             val summary =
                 "Перед месячными ты отмечала ${observation.symptom.inSentence} в ${observation.matchingCycles} " +
                     "из ${observation.recordedCycles} циклов с отметками об этом симптоме."
@@ -38,8 +40,7 @@ internal fun InsightCard(observation: CycleObservation, open: () -> Unit) {
                         EditorialText(summary, 18)
                         EvidenceButton(open)
                     }
-                    Image(
-                        artwork, null,
+                    Reading(
                         Modifier.width(width * .46f).aspectRatio(.89f).graphicsLayer {
                             scaleX = 1.18f
                             scaleY = 1.18f
@@ -50,7 +51,7 @@ internal fun InsightCard(observation: CycleObservation, open: () -> Unit) {
                 Column(horizontalAlignment = Alignment.Start) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         EditorialText(summary, 17, Modifier.weight(1f))
-                        Image(artwork, null, Modifier.width(width * .32f).aspectRatio(1f))
+                        Reading(Modifier.width(width * .32f).aspectRatio(1f))
                     }
                     EvidenceButton(open)
                 }

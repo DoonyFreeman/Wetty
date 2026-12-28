@@ -76,7 +76,10 @@ private fun WettyApp(store: ProfileStore, activity: MainActivity, draft: Onboard
             activity.setRecentsScreenshotEnabled(showPreview)
         }
     }
-    CompositionLocalProvider(LocalWettyPalette provides palette) {
+    CompositionLocalProvider(
+        LocalWettyPalette provides palette,
+        LocalWettyMotion provides (profile?.preferences?.animateWetty ?: true)
+    ) {
         MaterialTheme(colorScheme = lightColorScheme(primary = Berry, onSurface = Plum, surface = palette.backdrop[1])) {
             Box(
                 Modifier.fillMaxSize().roseBackdrop(palette).safeDrawingPadding().imePadding(),

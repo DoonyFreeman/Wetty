@@ -63,7 +63,7 @@ internal enum class SettingsPage(val title: String, val icon: Int? = null) {
     Cycle("Мой цикл", R.drawable.settings_cycle),
     Notifications("Уведомления", R.drawable.settings_bell),
     Appearance("Оформление", R.drawable.settings_palette),
-    Wetty("Ветти", R.drawable.wetty_today),
+    Wetty("Ветти", R.drawable.wetty_blink_static),
     Privacy("Приватность", R.drawable.settings_privacy),
     Transfer("Перенос данных", R.drawable.settings_transfer),
     About("О приложении", R.drawable.settings_about)
@@ -154,13 +154,13 @@ internal fun SettingsScreen(
                 SettingsPage.Wetty -> {
                     key(preferences.animateWetty) {
                         TodayWetty(enabled && preferences.animateWetty, viewport,
-                            Modifier.align(Alignment.CenterHorizontally).size(145.dp))
+                            Modifier.align(Alignment.CenterHorizontally).size(145.dp), reaction = R.drawable.wetty_wink)
                     }
                     SettingsCard {
                         SettingsToggle("Движение Ветти", preferences.animateWetty, enabled) {
                             setPreferences(preferences.copy(animateWetty = it))
                         }
-                        EditorialText("Ветти моргает при появлении на экране. Если системные анимации отключены, картинка остаётся неподвижной.", 15)
+                        EditorialText("Ветти дышит, моргает и реагирует на действия. Если системные анимации отключены, картинка остаётся неподвижной.", 15)
                     }
                 }
                 SettingsPage.Privacy -> {
@@ -224,7 +224,7 @@ private fun SettingsGroups(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Image(painterResource(R.drawable.wetty_today), null, Modifier.size(84.dp))
+        Image(painterResource(R.drawable.wetty_blink_static), null, Modifier.size(84.dp))
         Row(
             Modifier.widthIn(max = 275.dp).clip(Capsule).background(Color(0xFFF9CFE2))
                 .clickable(enabled = enabled, role = Role.Button, onClickLabel = "Изменить имя") { open(SettingsPage.Name) }

@@ -84,8 +84,5 @@ internal data class DayEntry(
     fun with(category: DiaryCategory, values: List<String>): DayEntry =
         copy(entries = if (values.isEmpty()) entries - category else entries + (category to values))
 
-    fun toggle(category: DiaryCategory, value: String): DayEntry {
-        val values = get(category)
-        return with(category, if (value in values) values - value else values + value)
-    }
+    fun withMood(mood: String?): DayEntry = with(DiaryCategory.Mood, listOfNotNull(mood))
 }
