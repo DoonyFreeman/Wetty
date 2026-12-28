@@ -1,6 +1,6 @@
 package app.wetty
 
-import android.content.Context
+import android.app.Application
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
@@ -19,19 +19,13 @@ import java.io.IOException
 import java.time.LocalDate
 import java.time.YearMonth
 
-class ProfileStore(context: Context) {
-    companion object {
-        private const val diaryPrefix = "diary_"
-        private var shared: ProfileStore? = null
-
-        @Synchronized
-        internal fun get(context: Context): ProfileStore =
-            shared ?: ProfileStore(context.applicationContext).also { shared = it }
+class ProfileStore internal constructor(private val app: Application) {
+    private companion object {
+        const val diaryPrefix = "diary_"
     }
 
-    private val app = context.applicationContext
     private val store = PreferenceDataStoreFactory.create {
-        context.noBackupFilesDir.resolve("profile.preferences_pb")
+        app.noBackupFilesDir.resolve("profile.preferences_pb")
     }
     private val name = stringPreferencesKey("name")
     private val start = longPreferencesKey("start")

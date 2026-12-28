@@ -61,7 +61,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         readReminder(intent)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(false)
-        val store = ProfileStore.get(this)
+        val store = (application as WettyApplication).profileStore
         setContent { WettyApp(store, this, draft, transfer) }
     }
 }

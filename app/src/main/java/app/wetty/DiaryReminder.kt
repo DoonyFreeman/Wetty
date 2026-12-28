@@ -100,10 +100,10 @@ class ReminderReceiver : BroadcastReceiver() {
             else -> return
         }
         val pending = goAsync()
-        val app = context.applicationContext
+        val app = context.applicationContext as WettyApplication
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                DiaryReminder.refresh(app, ProfileStore.get(app), reset = delivered == null, delivered = delivered)
+                DiaryReminder.refresh(app, app.profileStore, reset = delivered == null, delivered = delivered)
             } catch (_: IOException) {
                 // A failed read must never generate a notification.
             } finally {
