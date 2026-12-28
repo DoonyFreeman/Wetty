@@ -31,18 +31,30 @@ fun Label(value: String, size: Int = 17, bold: Boolean = false, color: Color = P
     }, fontSize = size.sp, lineHeight = (size * 1.24f).sp, color = color, textAlign = TextAlign.Center)
 }
 
+internal fun roseSelection() = Brush.verticalGradient(
+    0f to Color(0xFFFFABC9), .12f to Color(0xFFDD427D), .48f to Berry,
+    .82f to Color(0xFFB91C59), 1f to Color(0xFFFF85B4)
+)
+
 @Composable
 fun Modifier.glass() = clip(RoundedCornerShape(30.dp))
-    .background(Brush.verticalGradient(listOf(Color.White.copy(.8f), LocalWettyPalette.current.glassTint, Color.White.copy(.5f))))
+    .background(Brush.verticalGradient(
+        0f to Color.White.copy(.93f), .09f to Color.White.copy(.57f),
+        .67f to LocalWettyPalette.current.glassTint, 1f to Color.White.copy(.68f)
+    ))
     .border(1.5.dp, Color.White, RoundedCornerShape(30.dp))
 
 @Composable
 internal fun Modifier.roseFramedGlass(opaque: Boolean = false): Modifier {
     val shape = RoundedCornerShape(30.dp)
-    return shadow(7.dp, shape, spotColor = Berry.copy(alpha = .26f))
+    val tint = LocalWettyPalette.current.swatch
+    return shadow(8.dp, shape, ambientColor = tint, spotColor = Berry.copy(alpha = .34f))
         .then(if (opaque) Modifier.background(Color.White, shape) else Modifier)
         .glass().border(
-            3.dp, Brush.linearGradient(listOf(Color.White, Color(0xFFFDD8ED), Color(0xFFF2DDFC), Color.White)),
+            2.dp, Brush.linearGradient(listOf(
+                Color.White, lerp(Color.White, tint, .52f), Color.White,
+                lerp(Color.White, tint, .35f), Color.White
+            )),
             shape
         )
 }

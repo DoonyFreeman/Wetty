@@ -2,12 +2,16 @@ package app.wetty
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
@@ -18,14 +22,25 @@ internal fun SymptomSection(
     onToggle: (DiarySymptom) -> Unit,
     onDetails: () -> Unit
 ) {
-    DiaryChoices(DiarySymptom.entries, enabled, { marks[it]?.isPresent == true }, { it.title }, onToggle)
+    var showAll by rememberSaveable { mutableStateOf(false) }
+    val frequent = DiarySymptom.entries.take(4)
+    val visible = if (showAll) DiarySymptom.entries else DiarySymptom.entries.filter {
+        it in frequent || marks[it]?.isPresent == true
+    }
+    DiaryChoices(visible, enabled, { marks[it]?.isPresent == true }, { it.title }, onToggle)
     for ((symptom, mark) in marks) {
         if (mark != SymptomMark.Present) {
             Label("${symptom.title} · ${mark.label}", 14)
         }
     }
-    TextButton(onClick = onDetails, enabled = enabled) {
-        Label("Уточнить или отметить отсутствие", 15, true, Berry)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        TextButton(
+            onClick = { showAll = !showAll },
+            modifier = Modifier.semantics { stateDescription = if (showAll) "Все симптомы" else "Частые и отмеченные симптомы" }
+        ) { Label(if (showAll) "Свернуть" else "Ещё", 14, true, Berry) }
+        TextButton(onClick = onDetails, enabled = enabled) {
+            Label("Уточнить или отметить отсутствие", 14, true, Berry)
+        }
     }
 }
 

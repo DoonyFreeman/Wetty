@@ -26,6 +26,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
@@ -140,7 +142,6 @@ internal fun DiaryScreen(
             shown == null -> CircularProgressIndicator(Modifier.padding(16.dp))
             else -> LazyColumn(
                 state = list,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
                 contentPadding = PaddingValues(top = 12.dp, bottom = 16.dp)
             ) {
                 item { DiarySummary(shown) }
@@ -357,11 +358,11 @@ private fun DiarySummary(entry: DayEntry) {
         "Либидо".takeIf { entry.libido != null },
         "Отмечено отсутствие симптома".takeIf { SymptomMark.Absent in entry.recordedSymptoms.values }
     )
-    Box(Modifier.fillMaxWidth()) {
-        val peek = Modifier.align(Alignment.TopEnd).padding(end = 16.dp).size(66.dp)
-        Image(painterResource(R.drawable.wetty_peek_in_static_back), null, peek)
-        Column(Modifier.fillMaxWidth().padding(top = 43.dp).glass().padding(16.dp)) {
-            Label("Мои отметки", 21, true)
+    Box(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+        Column(Modifier.fillMaxWidth().padding(top = 44.dp).roseFramedGlass().padding(14.dp)) {
+            Box(Modifier.fillMaxWidth().padding(end = 82.dp).heightIn(min = 32.dp), contentAlignment = Alignment.CenterStart) {
+                Label("Мои отметки", 21, true)
+            }
             Spacer(Modifier.height(6.dp))
             if (badges.isEmpty()) {
                 Label("За этот день пока нет отметок", 15)
@@ -369,7 +370,10 @@ private fun DiarySummary(entry: DayEntry) {
                 DiaryBadges(badges)
             }
         }
-        Image(painterResource(R.drawable.wetty_peek_in_static_front), null, peek)
+        Image(
+            painterResource(R.drawable.wetty_calendar_joy), null,
+            Modifier.align(Alignment.TopEnd).padding(end = 10.dp).size(100.dp)
+        )
     }
 }
 
@@ -391,21 +395,32 @@ private fun DiarySection(
     onToggle: () -> Unit,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    Column(Modifier.fillMaxWidth().glass()) {
+    val palette = LocalWettyPalette.current
+    val first = category == DiaryCategory.entries.first()
+    val last = category == DiaryCategory.entries.last()
+    val shape = RoundedCornerShape(
+        topStart = if (first) 24.dp else 0.dp, topEnd = if (first) 24.dp else 0.dp,
+        bottomStart = if (last) 24.dp else 0.dp, bottomEnd = if (last) 24.dp else 0.dp
+    )
+    Column(
+        Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(
+            lerp(Color.White, palette.glassTint, .24f), palette.glassTint.copy(alpha = .80f)
+        )), shape).border(1.dp, Color.White.copy(alpha = .9f), shape)
+    ) {
         Row(
             Modifier.fillMaxWidth().toggleable(expanded, role = Role.Button, onValueChange = { onToggle() })
                 .semantics { stateDescription = if (expanded) "Раскрыто" else "Свёрнуто" }
-                .heightIn(min = 53.dp).padding(horizontal = 14.dp, vertical = 7.dp),
+                .heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Image(painterResource(category.icon), null, Modifier.size(31.dp))
-            Box(Modifier.weight(1f).padding(horizontal = 12.dp)) { Label(category.title, 19, true) }
-            Icon(painterResource(R.drawable.ic_welcome_arrow), null, Modifier.size(16.dp)
+            Box(Modifier.weight(1f).padding(horizontal = 10.dp)) { Label(category.title, 18, true) }
+            Icon(painterResource(R.drawable.ic_settings_chevron), null, Modifier.size(15.dp)
                 .graphicsLayer { rotationZ = if (expanded) -90f else 90f }, tint = Plum)
         }
         if (expanded) {
-            HorizontalDivider(Modifier.padding(horizontal = 14.dp), color = Color.White)
-            Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp), content = content)
+            HorizontalDivider(Modifier.padding(horizontal = 12.dp), color = Color.White)
+            Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), content = content)
         }
     }
 }

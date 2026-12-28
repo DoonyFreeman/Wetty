@@ -224,9 +224,13 @@ private fun SettingsGroups(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Image(painterResource(R.drawable.wetty_blink_static), null, Modifier.size(84.dp))
+        Image(painterResource(R.drawable.wetty_blink_static), null,
+            Modifier.size(80.dp).graphicsLayer {
+                scaleX = 1.24f
+                scaleY = 1.24f
+            })
         Row(
-            Modifier.widthIn(max = 275.dp).clip(Capsule).background(Color(0xFFF9CFE2))
+            Modifier.weight(1f, fill = false).widthIn(max = 275.dp).clip(Capsule).background(Color(0xFFF9CFE2))
                 .clickable(enabled = enabled, role = Role.Button, onClickLabel = "Изменить имя") { open(SettingsPage.Name) }
                 .heightIn(min = 48.dp).padding(start = 16.dp, end = 12.dp, top = 7.dp, bottom = 7.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -384,7 +388,12 @@ private fun SettingsRow(
             horizontalArrangement = Arrangement.spacedBy(if (compact) 7.dp else 11.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Image(painterResource(checkNotNull(page.icon)), null, Modifier.size(if (compact) 32.dp else 38.dp))
+            Image(painterResource(checkNotNull(page.icon)), null,
+                Modifier.size(if (compact) 32.dp else 38.dp).graphicsLayer {
+                    val scale = if (page == SettingsPage.Wetty) 1.32f else 1f
+                    scaleX = scale
+                    scaleY = scale
+                })
             Column(Modifier.weight(1f)) {
                 EditorialText(page.title, 19, bold = true)
                 if (compact) detail?.invoke()

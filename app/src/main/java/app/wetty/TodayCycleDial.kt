@@ -1,6 +1,8 @@
 package app.wetty
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.Composable
@@ -79,16 +81,25 @@ internal fun TodayCycleDial(
     val fontScale = density.fontScale
     val windowHeight = with(density) { LocalWindowInfo.current.containerSize.height.toDp() }
     // Reserve room for the week, action, mood row and system bars on short phones.
-    val maxDial = if (fontScale <= 1.1f) (windowHeight - 540.dp).coerceIn(270.dp, 350.dp) else 350.dp
+    val maxDial = if (fontScale > 1.4f) (windowHeight - 565.dp).coerceIn(206.dp, 300.dp)
+        else (windowHeight - 495.dp).coerceIn(254.dp, 350.dp)
     BoxWithConstraints(Modifier.widthIn(max = maxDial).fillMaxWidth(.94f)) {
         val diameter = maxWidth
-        val separateText = diameter / fontScale < 225.dp
-        val mascotSize = if (separateText) diameter * .68f else diameter * .59f - 76.dp * (fontScale - 1f).coerceAtLeast(0f)
+        val separateText = diameter / fontScale < (if (countdown != null) 254.dp else 180.dp)
+        val estimate = forecast?.period?.takeIf { countdown != null }
+        val mascotSize = when {
+            separateText -> diameter * .68f
+            estimate != null -> (diameter * .50f - 88.dp * (fontScale - 1f)).coerceIn(84.dp, diameter * .56f)
+            else -> minOf(diameter * .59f, diameter * .81f - 82.dp * fontScale)
+        }
 
         @Composable
         fun DialText() {
             Label(dialCaption, if (countdown == null) 18 else 17, true)
             dialValue?.let { Label(it, if (countdown == null) 38 else 30, true, Berry) }
+            if (estimate != null) {
+                DialForecastDates(estimate, enabled, separateText, onOpenCalendar)
+            }
         }
         val gesture = if (enabled) Modifier.pointerInput(window) {
             detectTapGestures { point ->
@@ -153,13 +164,15 @@ internal fun TodayCycleDial(
                     }
                 }
                 Column(
-                    Modifier.fillMaxWidth(.68f).padding(vertical = diameter * .07f)
+                    Modifier.fillMaxWidth(.68f).offset(y = if (!separateText && estimate != null) (-5).dp else 0.dp)
+                        .padding(vertical = diameter * .035f)
                         .clearAndSetSemantics {
                             role = Role.Button
                             contentDescription = "Кольцо цикла. ${selected.format(fullDate)}"
                             val dayDescription = day?.let { "$it-й ${if (periodDay) "день месячных" else "день цикла"}" }
                             val countdownDescription = countdown?.let { "До месячных примерно ${daysLabel(it)}" }
-                            stateDescription = listOfNotNull(countdownDescription, dayDescription, status)
+                            stateDescription = listOfNotNull(countdownDescription, dayDescription, status,
+                                estimate?.forecastDateLinks()?.joinToString(" ") { it.label })
                                 .ifEmpty { listOf(dialCaption) }.joinToString(". ")
                             if (enabled) {
                                 onClick("Открыть сведения о дне") { onDetails(); true }
@@ -203,6 +216,40 @@ internal fun TodayCycleDial(
                 Column(Modifier.clearAndSetSemantics { hideFromAccessibility() },
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     DialText()
+                }
+            }
+        }
+    }
+}
+
+private val shortDialDate = java.time.format.DateTimeFormatter.ofPattern("d MMM", analyticsLocale)
+
+@Composable
+private fun DialForecastDates(
+    range: ClosedRange<LocalDate>,
+    enabled: Boolean,
+    separateText: Boolean,
+    open: (LocalDate) -> Unit
+) {
+    val links = range.forecastDateLinks()
+    FlowRow(
+        Modifier.offset(y = if (separateText) 0.dp else (-8).dp),
+        horizontalArrangement = Arrangement.Center,
+        itemVerticalAlignment = Alignment.CenterVertically
+    ) {
+        links.forEachIndexed { index, link ->
+            if (index > 0) Label("–", 13)
+            val label = if (links.size == 1 && range.start != range.endInclusive) {
+                "${range.start.dayOfMonth}–${range.endInclusive.format(shortDialDate)}"
+            } else link.date.format(shortDialDate)
+            Box(
+                Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                    .clickable(enabled = enabled) { open(link.date) },
+                contentAlignment = Alignment.Center
+            ) {
+                Box(Modifier.background(LocalWettyPalette.current.glassTint, Capsule)
+                    .padding(horizontal = 9.dp, vertical = 3.dp)) {
+                    Label(label, 13, true)
                 }
             }
         }

@@ -16,6 +16,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.LayoutBoundsHolder
@@ -94,8 +95,14 @@ internal fun Today(
             modifier = Modifier.semantics { contentDescription = "Открыть календарь" },
             contentPadding = PaddingValues(0.dp)
         ) {
-            Box(Modifier.background(Color(0xFFFAD1E3), Capsule).padding(horizontal = 18.dp, vertical = 7.dp)) {
-                Label(selected.format(todayMonth).replaceFirstChar { it.uppercase() } + "  ⌄", 17, true)
+            Row(
+                Modifier.background(LocalWettyPalette.current.glassTint, Capsule)
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Label(selected.format(todayMonth).replaceFirstChar { it.uppercase() }, 17, true)
+                Spacer(Modifier.width(6.dp))
+                Icon(painterResource(R.drawable.ic_settings_chevron), null, Modifier.size(14.dp).rotate(90f), tint = Plum)
             }
         }
         TodayWeek(today, selected, starts, enabled = !saving, onSelect = onSelectDate)
@@ -148,7 +155,8 @@ internal fun Today(
             onMark(recordedPeriod?.start ?: selected)
         }
         key(selected) {
-            TodayMood(store, diary, selected, enabled = !saving, isToday = selected == today) {
+            TodayMood(store, diary, selected, enabled = !saving, isToday = selected == today,
+                onMore = { onOpenDiary(selected) }) {
                 reaction = R.drawable.wetty_hop_joy
             }
         }
@@ -186,7 +194,7 @@ internal fun Today(
 }
 
 @Composable
-private fun TodayMood(store: ProfileStore, diary: DiaryViewModel, date: LocalDate, enabled: Boolean, isToday: Boolean, onJoy: () -> Unit) {
+private fun TodayMood(store: ProfileStore, diary: DiaryViewModel, date: LocalDate, enabled: Boolean, isToday: Boolean, onMore: () -> Unit, onJoy: () -> Unit) {
     var joyRequested by remember { mutableStateOf(false) }
     var entry by remember { mutableStateOf<DayEntry?>(null) }
     var failed by remember { mutableStateOf(false) }
@@ -206,11 +214,15 @@ private fun TodayMood(store: ProfileStore, diary: DiaryViewModel, date: LocalDat
     }
 
     Column(
-        Modifier.fillMaxWidth(.94f).padding(top = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        Modifier.fillMaxWidth(.94f)
     ) {
-        Box(Modifier.fillMaxWidth().semantics { heading() }, contentAlignment = Alignment.Center) {
-            Label(if (isToday) "Как ты сегодня?" else "Настроение", 18, true)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f).padding(start = 32.dp).semantics { heading() }, contentAlignment = Alignment.Center) {
+                Label(if (isToday) "Как ты сегодня?" else "Настроение", 18, true)
+            }
+            TextButton(onClick = onMore, enabled = enabled, contentPadding = PaddingValues(4.dp)) {
+                Label("Ещё", 14, true, Berry)
+            }
         }
         DiaryMoodChoices(entry?.get(DiaryCategory.Mood).orEmpty(), enabled && !failed && entry != null) {
             joyRequested = it == "Радость" && entry?.get(DiaryCategory.Mood)?.singleOrNull() != it
@@ -322,7 +334,7 @@ private fun TodayWeek(
             }
             val fill = when {
                 active -> Modifier.background(
-                    Brush.verticalGradient(listOf(Color(0xFFE9538F), Berry)),
+                    roseSelection(),
                     shape
                 ).border(1.dp, Color(0xFFFFAAAB), shape)
                 date == today -> Modifier.border(1.dp, Berry, shape)

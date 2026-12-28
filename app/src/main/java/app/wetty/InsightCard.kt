@@ -30,8 +30,8 @@ internal fun InsightCard(observation: CycleObservation, open: () -> Unit) {
                     modifier, entry = R.drawable.wetty_read_look_entry)
             }
             val summary =
-                "Перед месячными ты отмечала ${observation.symptom.inSentence} в ${observation.matchingCycles} " +
-                    "из ${observation.recordedCycles} циклов с отметками об этом симптоме."
+                "Ты отмечала ${observation.symptom.inSentence} перед месячными в ${observation.matchingCycles} " +
+                    "из ${observation.recordedCycles} циклов с отметками этого симптома."
             val width = maxWidth
             val fontScale = LocalDensity.current.fontScale
             if (width / fontScale >= 240.dp) {
@@ -42,8 +42,8 @@ internal fun InsightCard(observation: CycleObservation, open: () -> Unit) {
                     }
                     Reading(
                         Modifier.width(width * .46f).aspectRatio(.89f).graphicsLayer {
-                            scaleX = 1.18f
-                            scaleY = 1.18f
+                            scaleX = 1.30f
+                            scaleY = 1.30f
                         }
                     )
                 }

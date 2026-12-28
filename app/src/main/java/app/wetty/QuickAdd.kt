@@ -20,11 +20,16 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -50,6 +55,7 @@ internal fun BoxScope.QuickAddOverlay(
     onCategory: (DiaryCategory) -> Unit
 ) {
     val palette = LocalWettyPalette.current
+    val gridColumns = if (LocalDensity.current.fontScale > 1.4f) 2 else 3
     AnimatedVisibility(visible = adding, enter = fadeIn(tween(150)), exit = fadeOut(tween(110))) {
         Box(
             Modifier.fillMaxSize().background(Plum.copy(alpha = .14f))
@@ -66,7 +72,7 @@ internal fun BoxScope.QuickAddOverlay(
     ) {
         Column(
             Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(horizontal = 12.dp)
-                .verticalScroll(rememberScrollState()).padding(bottom = 5.dp)
+                .verticalScroll(rememberScrollState()).padding(bottom = 9.dp)
         ) {
             val shape = RoundedCornerShape(34.dp)
             Box(Modifier.fillMaxWidth()) {
@@ -125,7 +131,7 @@ internal fun BoxScope.QuickAddOverlay(
                         }
                     }
                     Spacer(Modifier.height(9.dp))
-                    tileColors.keys.chunked(3).forEachIndexed { index, row ->
+                    tileColors.keys.chunked(gridColumns).forEachIndexed { index, row ->
                         if (index > 0) Spacer(Modifier.height(7.dp))
                         Row(
                             Modifier.fillMaxWidth().height(IntrinsicSize.Min),
@@ -145,25 +151,51 @@ internal fun BoxScope.QuickAddOverlay(
 
 @Composable
 private fun DiaryTileButton(tile: DiaryCategory, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(22.dp)
+    val shape = RoundedCornerShape(21.dp)
+    val tint = tileColors.getValue(tile)
     Column(
         modifier
-            .heightIn(min = 61.dp)
-            .shadow(3.dp, shape, ambientColor = Berry, spotColor = Berry.copy(alpha = .28f))
+            .heightIn(min = 66.dp)
+            .shadow(4.dp, shape, clip = false, ambientColor = Berry, spotColor = Berry.copy(alpha = .30f))
             .background(Brush.verticalGradient(listOf(
-                lerp(Color.White, tileColors.getValue(tile), .32f),
-                lerp(Color.White, tileColors.getValue(tile), .70f)
+                lerp(Color.White, tint, .18f), lerp(Color.White, tint, .78f),
+                lerp(Color.White, tint, .56f)
             )), shape)
+            .drawWithCache {
+                val upper = Path().apply {
+                    moveTo(size.width * .07f, size.height * .36f)
+                    cubicTo(size.width * .07f, size.height * .12f, size.width * .14f, size.height * .08f,
+                        size.width * .37f, size.height * .08f)
+                    lineTo(size.width * .70f, size.height * .08f)
+                }
+                val lower = Path().apply {
+                    moveTo(size.width * .93f, size.height * .64f)
+                    cubicTo(size.width * .93f, size.height * .88f, size.width * .85f, size.height * .93f,
+                        size.width * .66f, size.height * .93f)
+                }
+                val upperLight = Brush.linearGradient(
+                    listOf(Color.White.copy(alpha = .95f), Color.White.copy(alpha = .08f)),
+                    Offset(size.width * .08f, 0f), Offset(size.width * .70f, size.height * .12f)
+                )
+                val lowerLight = Brush.linearGradient(
+                    listOf(Color.White.copy(alpha = .12f), Color.White.copy(alpha = .85f)),
+                    Offset(size.width * .66f, size.height), Offset(size.width, size.height * .64f)
+                )
+                onDrawBehind {
+                    drawPath(upper, upperLight, style = Stroke(2.dp.toPx()))
+                    drawPath(lower, lowerLight, style = Stroke(1.25.dp.toPx()))
+                }
+            }
             .border(
-                1.5.dp, Brush.linearGradient(listOf(Color.White, Color.White.copy(alpha = .52f), Color.White)),
+                1.5.dp, Brush.linearGradient(listOf(Color.White, Color.White.copy(alpha = .48f), Color.White)),
                 shape
             )
             .clip(shape).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 5.dp),
+            .padding(horizontal = 5.dp, vertical = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Image(painterResource(tile.icon), null, Modifier.size(27.dp))
+        Image(painterResource(tile.icon), null, Modifier.size(34.dp))
         Text(
             tile.title, color = Plum, fontFamily = Nunito, fontWeight = FontWeight.Bold,
             fontSize = 11.sp, lineHeight = 14.sp, letterSpacing = 0.sp, textAlign = TextAlign.Center

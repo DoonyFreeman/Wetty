@@ -76,10 +76,18 @@ internal fun CalendarScreen(
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Box(Modifier.padding(start = 8.dp).semantics { heading() }) { Label("Календарь", 30) }
-        RoseSegments(listOf("Месяц", "Год"), if (showYear) 1 else 0, enabled) {
-            previewDay = null
-            showYear = it == 1
+        FlowRow(
+            Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+            itemVerticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(Modifier.padding(start = 8.dp, end = 8.dp).semantics { heading() }) { Label("Календарь", 30) }
+            val largeText = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.1f
+            Box(if (largeText) Modifier.fillMaxWidth() else Modifier.width(164.dp)) {
+                RoseSegments(listOf("Месяц", "Год"), if (showYear) 1 else 0, enabled) {
+                    previewDay = null
+                    showYear = it == 1
+                }
+            }
         }
         if (showYear) {
             CalendarYear(store, profile.periods, today, minOf(month, currentMonth), enabled) { target ->

@@ -83,8 +83,9 @@ internal fun RoseBottomBar(
         val showAllLabels = MainTab.entries.all {
             textMeasurer.measure(it.label, labelStyle, softWrap = false).size.width <= availableLabelWidth
         }
+        val destination = tabWidth * selected.ordinal + (if (selected.ordinal >= 2) addSlot else 0.dp)
         val offset by animateDpAsState(
-            tabWidth * selected.ordinal + (if (selected.ordinal >= 2) addSlot else 0.dp),
+            destination,
             tween(durationMillis = 220, easing = FastOutSlowInEasing), label = "Активная вкладка"
         )
         val direction = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1 else -1
@@ -98,6 +99,8 @@ internal fun RoseBottomBar(
                     Box(
                         Modifier.align(Alignment.TopStart).width(tabWidth).fillMaxHeight().graphicsLayer {
                             translationX = offset.toPx() * direction
+                            val remaining = kotlin.math.abs((destination - offset).toPx()) / size.width
+                            scaleX = 1f + .06f * remaining.coerceIn(0f, 1f)
                         }.padding(horizontal = 2.dp)
                             .background(activeFill, Capsule).border(1.dp, Color.White.copy(alpha = .6f), Capsule)
                     )
