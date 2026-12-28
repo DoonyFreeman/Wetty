@@ -20,6 +20,38 @@ class WettyBackupTest {
     )
 
     @Test
+    fun restoresVersionFourDischargeAndLegacyMetricsWithoutInferringMeasurements() {
+        val file = java.util.Base64.getDecoder().decode(
+            "V0VUVFkE8l4z1jRb6QdAoW0dpP/OUxXEiWPNvopoB0BbIZZ0y26AK8jF+1e37xenq4LtLd85TGO6Y96QTasP3Xz7v6MpEh4CHfuB" +
+            "G9yL4IIajUJ3y5un2t4MfkIF7j8DLSzVOaVcTJ2yI76KptW1h0sRSd+LqtsrXBXwj+5e6gis7iM3X9cx21USNdBwBT+EE8uw17cK" +
+            "Ja3anP8At53ROAvbcjHuBfl7lHTzsR3qg5aZrZJMaNjdZwSOrFxLAKCqdJ6Fq1GaVhRu2w2yk7XLWmorQwlZNw=="
+        )
+        val entry = readWettyBackup(ByteArrayInputStream(file), password, today).diary.getValue(today)
+        assertEquals(DischargeAmount.Light, entry.discharge.amount)
+        assertEquals(listOf("Вес 64,5 кг"), entry[DiaryCategory.Metrics])
+        assertTrue(entry.measurements.isEmpty())
+    }
+
+    @Test
+    fun transfersIndependentMeasurementsAndPreservesLegacyMetrics() {
+        val modern = backup.copy(diary = backup.diary + mapOf(
+            today.minusDays(1) to DayEntry(measurements = mapOf(MeasurementKind.Weight to Measurement.parse("64,5")!!)),
+            today to DayEntry(
+                entries = mapOf(DiaryCategory.Metrics to listOf("Своя отметка")),
+                measurements = mapOf(
+                    MeasurementKind.BodyTemperature to Measurement.parse("36.7")!!,
+                    MeasurementKind.BasalTemperature to Measurement.parse("36,42")!!
+                )
+            )
+        ))
+        val file = modern.encrypt(password)
+        assertEquals(5, file["WETTY".length].toInt())
+        assertEquals(modern, readWettyBackup(ByteArrayInputStream(file), password, today))
+        assertEquals(listOf("Показатели"), modern.diary.getValue(today).summaryBadges)
+        assertFalse(modern.diary.getValue(today.minusDays(1)).isEmpty)
+    }
+
+    @Test
     fun roundTripIncludesEveryPortableField() {
         val file = backup.encrypt(password)
         assertFalse(file.toString(Charsets.UTF_8).contains("Тестовый профиль"))
@@ -42,7 +74,7 @@ class WettyBackupTest {
             )
         ))
         val file = modern.encrypt(password)
-        assertEquals(4, file["WETTY".length].toInt())
+        assertEquals(5, file["WETTY".length].toInt())
         assertEquals(file["WETTY".length], backup.encrypt(password)["WETTY".length])
         assertEquals(file["WETTY".length], backup.copy(diary = emptyMap()).encrypt(password)["WETTY".length])
         val restored = readWettyBackup(ByteArrayInputStream(file), password, today)
@@ -73,7 +105,7 @@ class WettyBackupTest {
         val marks = mapOf(DiarySymptom.Fatigue to SymptomMark.Absent, DiarySymptom.Headache to SymptomMark.Strong)
         val modern = backup.copy(diary = backup.diary + (today to DayEntry(symptomMarks = marks)))
         val file = modern.encrypt(password)
-        assertEquals(4, file["WETTY".length].toInt())
+        assertEquals(5, file["WETTY".length].toInt())
         val restored = readWettyBackup(ByteArrayInputStream(file), password, today)
         assertEquals(modern, restored)
         assertEquals(SymptomMark.Absent, restored.diary.getValue(today).recordedSymptoms[DiarySymptom.Fatigue])
@@ -103,7 +135,7 @@ class WettyBackupTest {
             today to DayEntry(discharge = Discharge(DischargeTexture.Creamy, DischargeColor.White, DischargeAmount.Moderate))
         ))
         val file = modern.encrypt(password)
-        assertEquals(4, file["WETTY".length].toInt())
+        assertEquals(5, file["WETTY".length].toInt())
         val restored = readWettyBackup(ByteArrayInputStream(file), password, today)
         assertEquals(modern, restored)
         assertEquals(listOf("Выделения"), restored.diary.getValue(today).summaryBadges)

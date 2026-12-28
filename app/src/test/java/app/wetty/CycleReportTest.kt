@@ -81,6 +81,26 @@ class CycleReportTest {
     }
 
     @Test
+    fun measurementsAndCustomMetricsOnlyAppearInTheSelectedDiarySection() {
+        val diary = mapOf(
+            today.minusDays(2) to DayEntry(),
+            today.minusDays(1) to DayEntry(measurements = mapOf(MeasurementKind.Weight to Measurement.parse("64,5")!!)),
+            today to DayEntry(
+                entries = mapOf(DiaryCategory.Metrics to listOf("Своя отметка")),
+                measurements = mapOf(MeasurementKind.BasalTemperature to Measurement.parse("36,42")!!)
+            )
+        )
+        fun rows(sections: Set<ReportSection>) =
+            CycleReport.build(AnalyticsRange.All, today, sections, emptyList(), diary).blocks.flatMap { it.rows }
+
+        assertTrue(rows(ReportSection.entries.toSet() - ReportSection.Diary).isEmpty())
+        assertEquals(listOf(
+            "25.12.2026 · Показатели\nВес · 64,5 кг",
+            "26.12.2026 · Показатели\nБазальная температура · 36,42 °C\nСвоя отметка"
+        ), rows(setOf(ReportSection.Diary)))
+    }
+
+    @Test
     fun reportWithNoMatchingDataCannotBeSaved() {
         val report = CycleReport.build(AnalyticsRange.All, today, defaultReportSections,
             emptyList(), emptyMap())

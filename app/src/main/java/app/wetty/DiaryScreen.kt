@@ -161,6 +161,13 @@ internal fun DiaryScreen(
                                 onLibido = { save(shown.copy(libido = it)) }
                             )
                             DiaryCategory.Medication, DiaryCategory.Metrics -> {
+                                if (category == DiaryCategory.Metrics) {
+                                    MeasurementSection(shown.measurements, enabled) { kind ->
+                                        diary.measurementEditor = DiaryViewModel.MeasurementEditor(
+                                            date, kind, shown.measurements[kind]?.localized.orEmpty()
+                                        )
+                                    }
+                                }
                                 val values = shown[category]
                                 values.forEachIndexed { index, value ->
                                     Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
@@ -174,7 +181,9 @@ internal fun DiaryScreen(
                                     TextButton(enabled = enabled, onClick = {
                                         diary.editor = DiaryViewModel.Editor(date, category, "")
                                     }) {
-                                        Label("Добавить запись", 15, true, Berry)
+                                        val action = if (category == DiaryCategory.Metrics) "Добавить свой показатель"
+                                        else "Добавить запись"
+                                        Label(action, 15, true, Berry)
                                     }
                                 } else {
                                     Label("До 24 записей на день", 14)
@@ -246,6 +255,24 @@ internal fun DiaryScreen(
             onDismiss = { diary.dischargeEditor = null },
             onSave = { saveDischarge(dischargeEditor.draft) },
             onRemove = if (shown.discharge.isEmpty) null else ({ saveDischarge(Discharge()) })
+        )
+    }
+
+    val measurementEditor = diary.measurementEditor?.takeIf { it.date == date }
+    if (measurementEditor != null && shown != null) {
+        val kind = measurementEditor.kind
+        fun saveMeasurement(value: Measurement?) {
+            diary.measurementEditor = null
+            save(shown.withMeasurement(kind, value))
+        }
+
+        MeasurementEditorDialog(
+            kind = kind,
+            input = measurementEditor.text,
+            onChange = { diary.measurementEditor = measurementEditor.copy(text = it.take(120)) },
+            onDismiss = { diary.measurementEditor = null },
+            onSave = ::saveMeasurement,
+            onRemove = if (kind in shown.measurements) ({ saveMeasurement(null) }) else null
         )
     }
 

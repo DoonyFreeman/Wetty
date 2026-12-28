@@ -258,7 +258,8 @@ class ProfileStore(context: Context) {
                     record.optString("texture"), record.optString("color"), record.optString("amount")
                 ) ?: throw JSONException("Unknown discharge mark")
             } else Discharge()
-            DayEntry(marks, events, libido, symptoms, discharge)
+            val measurements = if (DiaryCategory.Metrics in categories) json.readMeasurements() else emptyMap()
+            DayEntry(marks, events, libido, symptoms, discharge, measurements)
         } catch (_: JSONException) {
             throw IOException("Could not read the diary entry")
         }
@@ -335,7 +336,25 @@ class ProfileStore(context: Context) {
                 entry.discharge.amount?.let { put("amount", it.id) }
             })
         }
+        if (entry.measurements.isNotEmpty()) {
+            json.put("measurements", JSONObject().apply {
+                entry.measurements.forEach { (kind, value) -> put(kind.id, value.decimal) }
+            })
+        }
         return json.toString()
+    }
+
+    private fun JSONObject.readMeasurements(): Map<MeasurementKind, Measurement> {
+        if (!has("measurements")) return emptyMap()
+        val values = getJSONObject("measurements")
+        return buildMap {
+            for (id in values.keys()) {
+                val kind = MeasurementKind.entries.firstOrNull { it.id == id } ?: throw JSONException("Unknown measurement")
+                val value = (values.get(id) as? String)?.let(Measurement::parse)
+                    ?: throw JSONException("Invalid measurement value")
+                put(kind, value)
+            }
+        }
     }
 
     private fun JSONObject.readSymptomMarks(): Map<DiarySymptom, SymptomMark> {

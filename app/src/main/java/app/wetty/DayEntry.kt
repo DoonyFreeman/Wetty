@@ -15,7 +15,8 @@ internal data class DayEntry(
     val intimacyEvents: List<IntimacyEvent> = emptyList(),
     val libido: Libido? = null,
     val symptomMarks: Map<DiarySymptom, SymptomMark> = emptyMap(),
-    val discharge: Discharge = Discharge()
+    val discharge: Discharge = Discharge(),
+    val measurements: Map<MeasurementKind, Measurement> = emptyMap()
 ) {
     operator fun get(category: DiaryCategory): List<String> = entries[category].orEmpty()
 
@@ -51,7 +52,8 @@ internal data class DayEntry(
             .copy(symptomMarks = if (mark == null) symptomMarks - symptom else symptomMarks + (symptom to mark))
 
     val isEmpty: Boolean
-        get() = entries.isEmpty() && intimacyEvents.isEmpty() && libido == null && symptomMarks.isEmpty() && discharge.isEmpty
+        get() = entries.isEmpty() && intimacyEvents.isEmpty() && libido == null && symptomMarks.isEmpty() &&
+            discharge.isEmpty && measurements.isEmpty()
 
     fun editIntimacyEvent(index: Int, event: IntimacyEvent?): DayEntry {
         if (hasLegacyIntimacy && index == 0) {
@@ -74,7 +76,10 @@ internal data class DayEntry(
                 DiaryCategory.Discharge.title.takeUnless { discharge.isEmpty }
             ) +
             listOf(DiaryCategory.Medication, DiaryCategory.Metrics, DiaryCategory.Note)
-                .filter { this[it].isNotEmpty() }.map { it.title }
+                .filter { this[it].isNotEmpty() || (it == DiaryCategory.Metrics && measurements.isNotEmpty()) }.map { it.title }
+
+    fun withMeasurement(kind: MeasurementKind, value: Measurement?): DayEntry =
+        copy(measurements = if (value == null) measurements - kind else measurements + (kind to value))
 
     fun with(category: DiaryCategory, values: List<String>): DayEntry =
         copy(entries = if (values.isEmpty()) entries - category else entries + (category to values))

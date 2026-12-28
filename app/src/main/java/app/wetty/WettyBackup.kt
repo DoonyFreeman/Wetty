@@ -35,6 +35,7 @@ private const val legacyVersion = 1
 private const val intimacyVersion = 2
 private const val symptomVersion = 3
 private const val dischargeVersion = 4
+private const val measurementVersion = 5
 private const val saltLength = 16
 private const val nonceLength = 12
 private const val tagBits = 128
@@ -48,7 +49,7 @@ internal fun WettyBackup.encrypt(password: CharArray): ByteArray {
     try {
         val header = ByteArray(headerLength).also(SecureRandom()::nextBytes)
         magic.copyInto(header)
-        header[magic.size] = dischargeVersion.toByte()
+        header[magic.size] = measurementVersion.toByte()
         return header + backupCipher(Cipher.ENCRYPT_MODE, header, password).doFinal(plaintext)
     } finally {
         plaintext.fill(0)
@@ -59,7 +60,7 @@ internal fun readWettyBackup(input: InputStream, password: CharArray, today: Loc
     val file = input.readBounded()
     if (file.size <= magic.size || !file.copyOf(magic.size).contentEquals(magic)) throw BackupFormatException()
     val version = file[magic.size].toInt()
-    if (version !in legacyVersion..dischargeVersion) throw BackupVersionException()
+    if (version !in legacyVersion..measurementVersion) throw BackupVersionException()
     if (file.size < headerLength + tagBits / Byte.SIZE_BITS) throw BackupFormatException()
 
     val plaintext = try {
@@ -163,6 +164,11 @@ private fun WettyBackup.encode(): ByteArray {
                     writeUTF(entry.discharge.texture?.id.orEmpty())
                     writeUTF(entry.discharge.color?.id.orEmpty())
                     writeUTF(entry.discharge.amount?.id.orEmpty())
+                    writeCount(entry.measurements.size, MeasurementKind.entries.size)
+                    for ((kind, value) in entry.measurements) {
+                        writeUTF(kind.id)
+                        writeUTF(value.decimal)
+                    }
                 }
                 writeCount(bookmarks.size, maxBookmarks)
                 bookmarks.forEach(::writeUTF)
@@ -240,7 +246,15 @@ private fun decodeBackup(bytes: ByteArray, today: LocalDate, version: Int): Wett
                         val discharge = if (version >= dischargeVersion) {
                             Discharge.fromIds(readText(32), readText(32), readText(32)) ?: throw BackupFormatException()
                         } else Discharge()
-                        val entry = DayEntry(categories, events, libido, symptoms, discharge)
+                        val measurements = if (version >= measurementVersion) buildMap {
+                            repeat(readCount(MeasurementKind.entries.size)) {
+                                val id = readText(32)
+                                val kind = MeasurementKind.entries.firstOrNull { it.id == id } ?: throw BackupFormatException()
+                                val value = Measurement.parse(readText(Measurement.MAX_INPUT_LENGTH)) ?: throw BackupFormatException()
+                                if (put(kind, value) != null) throw BackupFormatException()
+                            }
+                        } else emptyMap()
+                        val entry = DayEntry(categories, events, libido, symptoms, discharge, measurements)
                         if (entry.isEmpty || containsKey(date)) throw BackupFormatException()
                         put(date, entry)
                     }
