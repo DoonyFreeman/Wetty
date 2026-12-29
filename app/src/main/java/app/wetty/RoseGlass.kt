@@ -77,8 +77,8 @@ private const val ROSE_GLASS = """
         float y = p.y / h;
         float volume = 0.28 + 0.50 * smoothstep(0.0, 0.56, 1.0 - y);
         volume += 0.19 * distanceFromCenter;
-        half3 ruby = mix(half3(0.62, 0.028, 0.24), half3(0.86, 0.13, 0.43), volume);
-        half3 glass = mix(ruby, transmitted, 0.045 + 0.59 * lip);
+        half3 ruby = mix(half3(0.68, 0.012, 0.26), half3(0.89, 0.094, 0.40), volume);
+        half3 glass = mix(ruby, transmitted, 0.025 + 0.44 * lip);
         glass = mix(glass, half3(1.0, 0.35, 0.62), lip * 0.22);
 
         // Reflect a broad softbox on the upper-left bevel and a cooler return on the far edge.

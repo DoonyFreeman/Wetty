@@ -214,11 +214,11 @@ private fun Modifier.roseSurface(
     )
     val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.Transparent.toArgb()
-        setShadowLayer(h * .16f, 0f, h * .10f, Color(0x75D62469).toArgb())
+        setShadowLayer(h * .16f, 0f, h * .10f, Color(0x56E62C71).toArgb())
     }
     val contactShadow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.Transparent.toArgb()
-        setShadowLayer(h * .058f, 0f, h * .040f, Color(0x5FA91152).toArgb())
+        setShadowLayer(h * .058f, 0f, h * .040f, Color(0x41C51152).toArgb())
     }
     val haloStroke = Stroke(h * .095f, cap = StrokeCap.Round)
     val shineStroke = Stroke(h * .035f, cap = StrokeCap.Round)
@@ -258,7 +258,7 @@ private fun Modifier.roseSurface(
                         drawPath(upperArc, upperLight, alpha = .33f, style = haloStroke)
                         drawPath(reflection, upperLight, alpha = 1f - .43f * press)
                     }
-                    drawPath(lowerArc, lowerLight, alpha = .56f + press * .31f, style = shineStroke)
+                    drawPath(lowerArc, lowerLight, alpha = .68f + press * .28f, style = shineStroke)
                 }
             }
         }

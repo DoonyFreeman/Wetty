@@ -18,6 +18,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -58,18 +62,14 @@ internal fun RoseBottomBar(
     val palette = LocalWettyPalette.current
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val dockFill = Brush.verticalGradient(listOf(
-        lerp(Color.White, palette.glassTint, .24f), palette.glassTint,
-        lerp(Color.White, palette.glassTint, .72f)
-    ))
     val activeFill = Brush.verticalGradient(listOf(
         lerp(Color.White, palette.swatch, .43f), lerp(Color.White, palette.swatch, .67f),
         lerp(Color.White, palette.swatch, .42f)
     ))
     BoxWithConstraints(
         Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 8.dp, top = 6.dp)
-            .shadow(6.dp, Capsule, clip = false, ambientColor = Plum, spotColor = Plum.copy(alpha = .24f))
-            .background(dockFill, Capsule).border(1.5.dp, Color.White, Capsule)
+            .shadow(9.dp, Capsule, clip = false, ambientColor = palette.swatch, spotColor = Berry.copy(.42f))
+            .dockGlass(palette)
             .padding(4.dp)
     ) {
         val compact = maxWidth < 335.dp
@@ -181,5 +181,33 @@ private fun RoseTab(
                 maxLines = 1
             )
         }
+    }
+}
+
+// Keep the middle opaque so scrolling text never shows through the navigation labels.
+private fun Modifier.dockGlass(palette: WettyPalette) = drawWithCache {
+    val tint = palette.glassTint
+    val body = Brush.verticalGradient(
+        0f to Color.White, .12f to lerp(Color.White, tint, .58f),
+        .58f to tint, .90f to lerp(Color.White, tint, .62f), 1f to palette.swatch
+    )
+    val rim = Brush.linearGradient(
+        0f to Color.White, .08f to Color(0xFFFF9BD8), .19f to Color.White,
+        .46f to tint, .65f to Color.White, .92f to Color(0xFFC9CBFF), 1f to Color.White
+    )
+    val radius = size.height / 2
+    val bevel = 3.dp.toPx()
+    val inset = Offset(bevel, bevel)
+    val inner = Size(size.width - 2 * bevel, size.height - 2 * bevel)
+    val glint = Brush.radialGradient(
+        listOf(Color.White, Color.Transparent),
+        center = Offset(radius * .64f, radius * .2f), radius = radius * 1.5f
+    )
+    val line = Stroke(1.dp.toPx())
+    onDrawBehind {
+        drawRoundRect(rim, cornerRadius = CornerRadius(radius))
+        drawRoundRect(body, inset, inner, CornerRadius(radius - bevel))
+        drawRoundRect(glint, cornerRadius = CornerRadius(radius))
+        drawRoundRect(Color.White, cornerRadius = CornerRadius(radius), style = line)
     }
 }
