@@ -129,32 +129,10 @@ internal fun RoseBottomBar(
                                 }
                             }
                         }
-                        val isSelected = tab == selected
-                        val tint by animateColorAsState(
-                            if (isSelected) Color(0xFFA91855) else Plum, tween(180), label = "Цвет вкладки"
+                        RoseTab(
+                            tab, tab == selected, enabled, showAllLabels, labelStyle,
+                            Modifier.weight(1f), onSelect
                         )
-                        Column(
-                            Modifier.weight(1f).heightIn(min = 59.dp)
-                                .selectable(isSelected, enabled, role = Role.Tab) { onSelect(tab) }
-                                .semantics { contentDescription = tab.label }
-                                .padding(vertical = 5.dp, horizontal = 4.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Icon(painterResource(if (isSelected) tab.activeIcon else tab.icon), null,
-                                Modifier.size(22.dp), tint = tint)
-                            if (showAllLabels) {
-                                Spacer(Modifier.height(2.dp))
-                                BasicText(
-                                    tab.label, Modifier.clearAndSetSemantics {},
-                                    style = labelStyle.copy(
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                        color = tint
-                                    ),
-                                    maxLines = 1
-                                )
-                            }
-                        }
                     }
                 }
             }
@@ -165,6 +143,43 @@ internal fun RoseBottomBar(
                     style = labelStyle.copy(fontSize = 12.sp, lineHeight = 16.sp, color = Plum)
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun RoseTab(
+    tab: MainTab,
+    isSelected: Boolean,
+    enabled: Boolean,
+    showAllLabels: Boolean,
+    labelStyle: TextStyle,
+    modifier: Modifier,
+    onSelect: (MainTab) -> Unit
+) {
+    val tint by animateColorAsState(
+        if (isSelected) Color(0xFFA91855) else Plum, tween(180), label = "Цвет вкладки"
+    )
+    Column(
+        modifier.heightIn(min = 59.dp)
+            .selectable(isSelected, enabled, role = Role.Tab) { onSelect(tab) }
+            .semantics { contentDescription = tab.label }
+            .padding(vertical = 5.dp, horizontal = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(painterResource(if (isSelected) tab.activeIcon else tab.icon), null,
+            Modifier.size(22.dp), tint = tint)
+        if (showAllLabels) {
+            Spacer(Modifier.height(2.dp))
+            BasicText(
+                tab.label, Modifier.clearAndSetSemantics {},
+                style = labelStyle.copy(
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                    color = tint
+                ),
+                maxLines = 1
+            )
         }
     }
 }

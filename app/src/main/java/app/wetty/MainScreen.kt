@@ -106,7 +106,7 @@ internal fun MainScreen(
         Modifier.widthIn(max = 520.dp).fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+        Box(Modifier.weight(1f).fillMaxWidth().screenEntrance(ScreenPosition(tab, settings, diaryDate != null))) {
             if (diaryDate != null) {
                 key(diaryDate) {
                     DiaryScreen(
