@@ -8,38 +8,25 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
-
-private val moods = mapOf(
-    "Радость" to Pair(R.drawable.wetty_mood_joy, R.drawable.wetty_mood_joy_static),
-    "Спокойствие" to Pair(R.drawable.wetty_mood_calm, R.drawable.wetty_mood_calm_static),
-    "Удивление" to Pair(R.drawable.wetty_mood_surprise, R.drawable.wetty_mood_surprise_static),
-    "Грусть" to Pair(R.drawable.wetty_mood_sad, R.drawable.wetty_mood_sad_static)
-)
 
 @Composable
 internal fun DiaryScreen(
@@ -209,137 +196,7 @@ internal fun DiaryScreen(
     }
 
     // Keep an open draft in memory while its date is temporarily in the future.
-    if (date > today) return
-    val symptomEditor = diary.symptomEditor?.takeIf { it.date == date }
-    if (symptomEditor != null && shown != null) {
-        SymptomEditorDialog(
-            editor = symptomEditor,
-            onSelect = { symptom ->
-                diary.symptomEditor = symptomEditor.copy(symptom = symptom, mark = shown.recordedSymptoms[symptom])
-            },
-            onMark = { diary.symptomEditor = symptomEditor.copy(mark = it) },
-            onDismiss = { diary.symptomEditor = null },
-            onSave = {
-                val symptom = symptomEditor.symptom
-                diary.symptomEditor = null
-                if (symptom != null) save(shown.withSymptom(symptom, symptomEditor.mark))
-            }
-        )
-    }
-
-    val intimacyEditor = diary.intimacyEditor?.takeIf { it.date == date }
-    if (intimacyEditor != null && shown != null) {
-        IntimacyEditorDialog(
-            event = intimacyEditor.event,
-            onChange = { diary.intimacyEditor = intimacyEditor.copy(event = it) },
-            onDismiss = { diary.intimacyEditor = null },
-            onSave = {
-                diary.intimacyEditor = null
-                save(shown.editIntimacyEvent(intimacyEditor.index, intimacyEditor.event))
-            },
-            onRemove = {
-                diary.intimacyEditor = null
-                save(shown.editIntimacyEvent(intimacyEditor.index, null))
-            }
-        )
-    }
-
-    val dischargeEditor = diary.dischargeEditor?.takeIf { it.date == date }
-    if (dischargeEditor != null && shown != null) {
-        fun saveDischarge(record: Discharge) {
-            diary.dischargeEditor = null
-            save(shown.copy(discharge = record))
-        }
-
-        DischargeEditorDialog(
-            draft = dischargeEditor.draft,
-            onChange = { diary.dischargeEditor = dischargeEditor.copy(draft = it) },
-            onDismiss = { diary.dischargeEditor = null },
-            onSave = { saveDischarge(dischargeEditor.draft) },
-            onRemove = if (shown.discharge.isEmpty) null else ({ saveDischarge(Discharge()) })
-        )
-    }
-
-    val measurementEditor = diary.measurementEditor?.takeIf { it.date == date }
-    if (measurementEditor != null && shown != null) {
-        val kind = measurementEditor.kind
-        fun saveMeasurement(value: Measurement?) {
-            diary.measurementEditor = null
-            save(shown.withMeasurement(kind, value))
-        }
-
-        MeasurementEditorDialog(
-            kind = kind,
-            input = measurementEditor.text,
-            onChange = { diary.measurementEditor = measurementEditor.copy(text = it.take(120)) },
-            onDismiss = { diary.measurementEditor = null },
-            onSave = ::saveMeasurement,
-            onRemove = if (kind in shown.measurements) ({ saveMeasurement(null) }) else null
-        )
-    }
-
-    val editor = diary.editor?.takeIf { it.date == date }
-    if (editor != null && shown != null) {
-        val category = editor.category
-        DiaryTextEditor(category, editor.text, onChange = { diary.editor = editor.copy(text = it) },
-            onClose = { diary.editor = null }) { value ->
-            diary.editor = null
-            val values = if (category == DiaryCategory.Note) listOfNotNull(value.ifBlank { null })
-            else shown[category] + value
-            save(shown.with(category, values))
-        }
-    }
-}
-
-@Composable
-internal fun DiaryMoodChoices(selected: List<String>, enabled: Boolean, onSelect: (String?) -> Unit) {
-    var reaction by remember { mutableStateOf<String?>(null) }
-    val current = selected.singleOrNull()
-    if (selected.size > 1) {
-        Label("Ранее отмечено: ${selected.distinct().joinToString()}. Новый выбор заменит эти отметки.", 14)
-    }
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val compact = maxWidth / LocalDensity.current.fontScale < 304.dp
-        Column(Modifier.fillMaxWidth().selectableGroup()) {
-            moods.entries.chunked(if (compact) 2 else 4).forEach { row ->
-                Row(Modifier.fillMaxWidth()) {
-                    row.forEach { (name, artwork) ->
-                        val active = current == name
-                        Column(
-                            Modifier.weight(if (!compact && name == "Спокойствие") 1.25f else 1f)
-                                .clip(RoundedCornerShape(14.dp))
-                                .selectable(active, enabled, role = Role.RadioButton) {
-                                    if (!active) {
-                                        reaction = name
-                                        onSelect(name)
-                                    }
-                                }
-                                .padding(vertical = 2.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Box(
-                                Modifier.size(56.dp).then(
-                                    if (active) Modifier.background(Color.White.copy(.65f), Capsule).border(2.dp, Berry, Capsule)
-                                    else Modifier
-                                ), contentAlignment = Alignment.Center
-                            ) {
-                                WettyArtwork(artwork.first, artwork.second, displaySize = 52.dp,
-                                    active = active && reaction == name, onFinished = { reaction = null })
-                            }
-                            Label(name, 12, active, if (active) Berry else Plum)
-                        }
-                    }
-                }
-            }
-        }
-    }
-    if (current != null) {
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            TextButton(onClick = { onSelect(null) }, enabled = enabled) {
-                Label("Снять отметку", 14, true, Berry)
-            }
-        }
-    }
+    if (date <= today && shown != null) DiaryEditors(diary, date, shown, ::save)
 }
 
 @Composable
@@ -422,37 +279,4 @@ private fun DiaryArrow(label: String, previous: Boolean, enabled: Boolean, onCli
             .graphicsLayer { scaleX = if (previous) -1f else 1f },
             tint = Plum.copy(alpha = if (enabled) 1f else .38f))
     }
-}
-
-@Composable
-private fun DiaryTextEditor(
-    category: DiaryCategory,
-    value: String,
-    onChange: (String) -> Unit,
-    onClose: () -> Unit,
-    onSave: (String) -> Unit
-) {
-    val note = category == DiaryCategory.Note
-    val label = when (category) {
-        DiaryCategory.Medication -> "Название и доза по желанию"
-        DiaryCategory.Metrics -> "Показатель, значение и единица"
-        else -> "Текст заметки"
-    }
-    AlertDialog(
-        onDismissRequest = onClose,
-        title = { Label(category.title, 22, true) },
-        text = {
-            OutlinedTextField(
-                value = value, label = { Label(label, 14) },
-                onValueChange = { if (it.length <= if (note) 1000 else 120) onChange(it) },
-                minLines = if (note) 3 else 1, maxLines = if (note) 6 else 3
-            )
-        },
-        confirmButton = {
-            TextButton(onClick = { onSave(value.trim()) }, enabled = note || value.isNotBlank()) {
-                Label("Сохранить", 16, true)
-            }
-        },
-        dismissButton = { TextButton(onClick = onClose) { Label("Отмена", 16) } }
-    )
 }
