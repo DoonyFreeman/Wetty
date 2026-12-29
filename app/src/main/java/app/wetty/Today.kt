@@ -26,13 +26,11 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 private val locale = Locale.forLanguageTag("ru")
 private val todayMonth = DateTimeFormatter.ofPattern("LLLL yyyy", locale)
 private val todayWeekday = DateTimeFormatter.ofPattern("EE", locale)
-private val dayAndMonth = DateTimeFormatter.ofPattern("d MMMM", locale)
 
 @Composable
 internal fun Today(
@@ -59,14 +57,12 @@ internal fun Today(
     }
     val lastStart = profile.lastStart
     val starts = remember(profile.periods) { profile.periods.mapTo(mutableSetOf()) { it.start } }
-    val cycleDate = profile.periods.cycleDate(selected, forecast)
-    val recordedPeriod = cycleDate.recorded
-    val window = remember(profile.periods, selected, today, forecast) {
-        profile.periods.cycleDialWindow(selected, today, forecast)
+    val dial = remember(profile.periods, selected, today, forecast) {
+        profile.todayDial(selected, today, forecast)
     }
-    val cycleDay = profile.dayOn(selected)
-    val expectedStart = forecast?.period?.start
-        ?.takeIf { selected == today && recordedPeriod == null && it > today }
+    val recordedPeriod = dial.date.recorded
+    val cycleDay = dial.cycleDay
+    val status = dial.date.title(selected)
 
     Column(
         Modifier.widthIn(max = 520.dp).fillMaxSize().layoutBounds(viewport).verticalScroll(rememberScrollState())
@@ -109,11 +105,7 @@ internal fun Today(
 
         Spacer(Modifier.height(4.dp))
         TodayCycleDial(
-            window, profile.periods, forecast, today, selected,
-            day = recordedPeriod?.let { ChronoUnit.DAYS.between(it.start, selected) + 1 } ?: cycleDay,
-            periodDay = recordedPeriod != null,
-            status = cycleDate.title(selected),
-            countdown = expectedStart?.let { ChronoUnit.DAYS.between(today, it) },
+            dial, profile.periods, forecast, today, selected,
             viewport = viewport,
             reaction = reaction,
             onReactionEnd = { reaction = null },
@@ -137,10 +129,10 @@ internal fun Today(
                     Icon(painterResource(R.drawable.ic_settings_chevron), null,
                         Modifier.size(14.dp), tint = Berry)
                 }
-                if (cycleDay != null && (recordedPeriod != null || expectedStart != null)) {
-                    Label(listOfNotNull("$cycleDay-й день цикла", cycleDate.title(selected)).joinToString(" · "), 15)
+                if (cycleDay != null && (recordedPeriod != null || dial.countdown != null)) {
+                    Label(listOfNotNull("$cycleDay-й день цикла", status).joinToString(" · "), 15)
                 } else {
-                    cycleDate.title(selected)?.let { Label(it, 15, color = Berry) }
+                    status?.let { Label(it, 15, color = Berry) }
                 }
             }
         }
@@ -174,7 +166,7 @@ internal fun Today(
 
     if (showCycleDetails) {
         CycleDayDialog(
-            store, selected, today, cycleDay, cycleDate, window,
+            store, selected, today, cycleDay, dial.date, dial.window,
             forecastEnabled = profile.preferences.calendarForecast,
             hasForecast = forecast != null,
             onSelectDate = onSelectDate,
@@ -285,20 +277,6 @@ private fun ForecastDates(
             }
         }
         if (past) Label("Это окно уже прошло", 14)
-    }
-}
-
-internal data class ForecastDateLink(val label: String, val date: LocalDate)
-
-internal fun ClosedRange<LocalDate>.forecastDateLinks(): List<ForecastDateLink> {
-    val end = endInclusive.format(fullDate)
-    return when {
-        start == endInclusive -> listOf(ForecastDateLink(end, start))
-        start.year != endInclusive.year || start.month != endInclusive.month -> {
-            val first = start.format(if (start.year == endInclusive.year) dayAndMonth else fullDate)
-            listOf(ForecastDateLink("с $first", start), ForecastDateLink("по $end", endInclusive))
-        }
-        else -> listOf(ForecastDateLink("${start.dayOfMonth}–$end", start))
     }
 }
 

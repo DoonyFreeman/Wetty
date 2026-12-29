@@ -45,15 +45,11 @@ private const val ringRadius = .447f
 
 @Composable
 internal fun TodayCycleDial(
-    window: CycleDialWindow?,
+    dial: TodayDialState,
     periods: List<Period>,
     forecast: CalendarForecast?,
     today: LocalDate,
     selected: LocalDate,
-    day: Long?,
-    periodDay: Boolean,
-    status: String?,
-    countdown: Long?,
     viewport: LayoutBoundsHolder,
     canBlink: Boolean,
     reaction: Int?,
@@ -65,18 +61,12 @@ internal fun TodayCycleDial(
 ) {
     val selectDate = rememberUpdatedState(onSelectDate)
     val showDetails = rememberUpdatedState(onDetails)
+    val window = dial.window
+    val countdown = dial.countdown
     val days = remember(window, periods, forecast) {
         window?.tickDates()?.map { date -> date?.let { periods.cycleDate(it, forecast) } }
     }
     val tickCount = days?.size ?: 60
-    val dialCaption = when {
-        countdown != null -> "До месячных"
-        day != null -> if (periodDay) "День месячных" else "День цикла"
-        periods.isEmpty() -> "Дата начала не указана"
-        else -> "До отмеченного начала"
-    }
-    val dialValue = countdown?.let { "≈ ${daysLabel(it)}" } ?: day?.toString()
-
     val density = LocalDensity.current
     val fontScale = density.fontScale
     val windowHeight = with(density) { LocalWindowInfo.current.containerSize.height.toDp() }
@@ -86,7 +76,7 @@ internal fun TodayCycleDial(
     BoxWithConstraints(Modifier.widthIn(max = maxDial).fillMaxWidth(.94f)) {
         val diameter = maxWidth
         val separateText = diameter / fontScale < (if (countdown != null) 254.dp else 180.dp)
-        val estimate = forecast?.period?.takeIf { countdown != null }
+        val estimate = dial.estimate?.takeIf { countdown != null }
         val mascotSize = when {
             separateText -> diameter * .68f
             estimate != null -> (diameter * .50f - 88.dp * (fontScale - 1f)).coerceIn(84.dp, diameter * .56f)
@@ -95,8 +85,8 @@ internal fun TodayCycleDial(
 
         @Composable
         fun DialText() {
-            Label(dialCaption, if (countdown == null) 18 else 17, true)
-            dialValue?.let { Label(it, if (countdown == null) 38 else 30, true, Berry) }
+            Label(dial.caption, if (countdown == null) 18 else 17, true)
+            dial.value?.let { Label(it, if (countdown == null) 38 else 30, true, Berry) }
             if (estimate != null) {
                 DialForecastDates(estimate, enabled, separateText, onOpenCalendar)
             }
@@ -169,11 +159,7 @@ internal fun TodayCycleDial(
                         .clearAndSetSemantics {
                             role = Role.Button
                             contentDescription = "Кольцо цикла. ${selected.format(fullDate)}"
-                            val dayDescription = day?.let { "$it-й ${if (periodDay) "день месячных" else "день цикла"}" }
-                            val countdownDescription = countdown?.let { "До месячных примерно ${daysLabel(it)}" }
-                            stateDescription = listOfNotNull(countdownDescription, dayDescription, status,
-                                estimate?.forecastDateLinks()?.joinToString(" ") { it.label })
-                                .ifEmpty { listOf(dialCaption) }.joinToString(". ")
+                            stateDescription = dial.description
                             if (enabled) {
                                 onClick("Открыть сведения о дне") { onDetails(); true }
                                 customActions = buildList {
@@ -189,7 +175,7 @@ internal fun TodayCycleDial(
                                             true
                                         })
                                     }
-                                    forecast?.period?.let { range ->
+                                    dial.estimate?.let { range ->
                                         add(CustomAccessibilityAction("Открыть начало прогноза месячных") {
                                             onOpenCalendar(range.start)
                                             true
