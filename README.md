@@ -14,7 +14,7 @@
 ./gradlew installDebug
 ```
 
-Отладочный APK появится в `app/build/outputs/apk/debug/app-debug.apk`. Публикация релиза и подпись отдельным ключом в эту итерацию не входят.
+Отладочный APK появится в `app/build/outputs/apk/debug/app-debug.apk`. [Порядок сборки и подписи APK](docs/release.md).
 
 ## Обновления из GitHub Releases
 

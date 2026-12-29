@@ -1,0 +1,79 @@
+name: Wetty APK
+
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      unsigned: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+      - run: ./gradlew --no-daemon :app:testDebugUnitTest :app:lintRelease :app:assembleRelease
+      - name: Test signing with a disposable key
+        shell: bash
+        run: |
+          set -euo pipefail
+          temp=$(mktemp -d)
+          trap 'rm -f "$temp/qa.p12"' EXIT
+          export WETTY_PASSWORD WETTY_KEYSTORE_BASE64 WETTY_CERT_SHA256
+          WETTY_PASSWORD="$(openssl rand -hex 32)"
+          keytool -genkeypair -alias wetty -keystore "$temp/qa.p12" -storepass:env WETTY_PASSWORD \
+            -storetype PKCS12 -keyalg RSA -keysize 3072 -validity 1 -dname CN=Disposable
+          WETTY_KEYSTORE_BASE64="$(openssl base64 -A -in "$temp/qa.p12")"
+          WETTY_CERT_SHA256="$(keytool -exportcert -alias wetty -keystore "$temp/qa.p12" \
+            -storepass:env WETTY_PASSWORD | sha256sum | cut -d' ' -f1)"
+          tools/sign-apk.sh app/build/outputs/apk/release/app-release-unsigned.apk "$temp/check"
+          (cd "$temp/check" && sha256sum -c ./*.sha256)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: upload
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        with:
+          name: unsigned-${{ github.run_attempt }}
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+          retention-days: 1
+
+  sign:
+    needs: build
+    if: needs.build.outputs.unsigned != '' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: wetty-release
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: tools
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.unsigned }}
+          merge-multiple: true
+          path: input
+      - name: Verify and sign candidate
+        env:
+          WETTY_KEYSTORE_BASE64: ${{ secrets.WETTY_KEYSTORE_BASE64 }}
+          WETTY_PASSWORD: ${{ secrets.WETTY_PASSWORD }}
+          WETTY_CERT_SHA256: ${{ vars.WETTY_CERT_SHA256 }}
+        run: tools/sign-apk.sh input/app-release-unsigned.apk signed
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Wetty-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            signed/Wetty-*.apk
+            signed/Wetty-*.apk.sha256
+          if-no-files-found: error
+          retention-days: 7
