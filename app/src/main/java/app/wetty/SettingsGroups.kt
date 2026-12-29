@@ -31,10 +31,10 @@ internal fun SettingsGroups(
     notificationsAllowed: Boolean,
     open: (SettingsPage) -> Unit
 ) {
-    Row(
+    FlowRow(
         Modifier.fillMaxWidth().padding(horizontal = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        itemVerticalAlignment = Alignment.CenterVertically
     ) {
         Image(painterResource(R.drawable.wetty_blink_static), null,
             Modifier.size(80.dp).graphicsLayer {
@@ -42,7 +42,7 @@ internal fun SettingsGroups(
                 scaleY = 1.24f
             })
         Row(
-            Modifier.weight(1f, fill = false).widthIn(max = 275.dp).clip(Capsule).background(Color(0xFFF9CFE2))
+            Modifier.widthIn(max = 275.dp).clip(Capsule).background(Color(0xFFF9CFE2))
                 .clickable(enabled = enabled, role = Role.Button, onClickLabel = "Изменить имя") { open(SettingsPage.Name) }
                 .heightIn(min = 48.dp).padding(start = 16.dp, end = 12.dp, top = 7.dp, bottom = 7.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),

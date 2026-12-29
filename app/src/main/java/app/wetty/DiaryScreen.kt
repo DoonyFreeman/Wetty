@@ -73,9 +73,15 @@ internal fun DiaryScreen(
         Modifier.fillMaxSize().padding(horizontal = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            DiaryArrow("Назад", previous = true, enabled = !saving && pending == null, onClick = ::close)
-            Box(Modifier.weight(1f).semantics { heading() }) { Label("Дневник", 27) }
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            itemVerticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                DiaryArrow("Назад", previous = true, enabled = !saving && pending == null, onClick = ::close)
+                Box(Modifier.semantics { heading() }) { Label("Дневник", 27) }
+            }
             val status = when {
                 saving -> "Сохраняем…"
                 pending != null -> "Ошибка записи"
