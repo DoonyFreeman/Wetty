@@ -34,6 +34,7 @@ import java.util.Locale
 class MainActivity : ComponentActivity() {
     private val draft by viewModels<OnboardingViewModel>()
     private val transfer by viewModels<TransferViewModel>()
+    internal val updates by viewModels<UpdateViewModel>()
     internal val cycleReport by viewModels<CycleReportViewModel>()
     internal val floImport by viewModels<FloImportViewModel>()
     internal val diary by viewModels<DiaryViewModel>()
@@ -156,6 +157,7 @@ private fun Setup(
         try {
             store.profile.distinctUntilChanged().collect { profile ->
                 if (profile != null) draft.reset() else lifecycle.diary.clear()
+                if (profile == null) lifecycle.updates.reset()
                 onProfileChange(profile)
                 loaded = true
             }
@@ -248,7 +250,7 @@ private fun Setup(
             saved?.let { profile ->
                 val modalOpen = confirm || showTransfer || showFloImport || showReport
                 MainScreen(
-                    store, profile, today, saving, error, lifecycle.diary,
+                    store, profile, today, saving, error, lifecycle.diary, lifecycle.updates,
                     onPeriodChange = { original, replacement, onFailure, onSuccess ->
                         if (acceptsPrimaryAction()) {
                             today = LocalDate.now()

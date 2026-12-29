@@ -52,6 +52,7 @@ internal enum class SettingsPage(val title: String, val icon: Int? = null) {
 @Composable
 internal fun SettingsScreen(
     page: SettingsPage,
+    updates: UpdateViewModel,
     profile: Profile,
     enabled: Boolean,
     back: () -> Unit,
@@ -186,6 +187,7 @@ internal fun SettingsScreen(
                         if (version != null) EditorialText("Версия $version", 16)
                         EditorialText("Дневник цикла и самочувствия.", 16)
                     }
+                    UpdateCard(updates, enabled)
                 }
             }
         }

@@ -19,6 +19,7 @@ internal fun MainScreen(
     saving: Boolean,
     error: Boolean,
     diary: DiaryViewModel,
+    updates: UpdateViewModel,
     onPeriodChange: (Period?, Period?, () -> Unit, () -> Unit) -> Unit,
     onSaveName: (String, () -> Unit) -> Unit,
     onPreferences: (WettyPreferences) -> Unit,
@@ -41,6 +42,10 @@ internal fun MainScreen(
     val diaryDate = diaryEpoch?.let(LocalDate::ofEpochDay)
     var editor by rememberSaveable { mutableStateOf<PeriodRoute?>(null) }
     var settings by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { updates.check() }
+    if (settings == null && diaryDate == null && !modalOpen && !adding && editor == null && !openReminderDiary) {
+        UpdatePrompt(updates)
+    }
     val selected = dates.selected(today)
     val lastStart = profile.lastStart
     val forecastEnabled = profile.preferences.calendarForecast
@@ -129,7 +134,7 @@ internal fun MainScreen(
                     if (settingsPage != null) {
                         tabState.SaveableStateProvider(settingsPage) {
                             SettingsScreen(
-                                settingsPage, profile, enabled = !saving && !adding,
+                                settingsPage, updates, profile, enabled = !saving && !adding,
                                 back = ::backFromSettings,
                                 open = {
                                     if (it == SettingsPage.Name) tabState.removeState(it)
