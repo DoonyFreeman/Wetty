@@ -25,6 +25,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -73,13 +75,16 @@ internal fun MeasurementAnalyticsCard(
                 } else {
                     Box(Modifier.semantics { heading() }) { Label(kind.title, 17, true) }
                     FlowRow(
+                        Modifier.clearAndSetSemantics {
+                            contentDescription = "Последний замер. " + last.description(kind)
+                        },
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         itemVerticalAlignment = Alignment.CenterVertically
                     ) {
                         Label(kind.format(last.value), 30, true, Berry)
                         Label(last.date.format(fullDate), 14)
                     }
-                    MeasurementPlot(timeline)
+                    MeasurementPlot(kind, timeline)
                     Label("Точки показывают замеры. Линия прерывается в дни без записей.", 13)
                     FlowRow(
                         Modifier.fillMaxWidth(),
@@ -98,8 +103,11 @@ internal fun MeasurementAnalyticsCard(
     }
 }
 
+private fun MeasurementPoint.description(kind: MeasurementKind) =
+    "${kind.title}, ${date.format(fullDate)}, ${kind.format(value)}"
+
 @Composable
-private fun MeasurementPlot(timeline: MeasurementTimeline) {
+private fun MeasurementPlot(kind: MeasurementKind, timeline: MeasurementTimeline) {
     val min = timeline.points.minOf { it.value.hundredths }
     val max = timeline.points.maxOf { it.value.hundredths }
     val step = maxOf(1, (max - min + 2) / 3)
@@ -107,7 +115,15 @@ private fun MeasurementPlot(timeline: MeasurementTimeline) {
     val span = step * 4
     val height = 126.dp
 
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    // Axis ticks can look like recorded values when visited separately by a screen reader.
+    val period = if (timeline.from == timeline.through) timeline.from.format(fullDate)
+        else "с ${timeline.from.format(fullDate)} по ${timeline.through.format(fullDate)}"
+    Row(
+        Modifier.fillMaxWidth().clearAndSetSemantics {
+            contentDescription = "График. ${kind.title}, $period. Замеров за период — ${timeline.points.size}."
+        },
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
         Column(
             Modifier.height(height),
             horizontalAlignment = Alignment.End,
@@ -161,7 +177,9 @@ private fun MeasurementReadingsDialog(kind: MeasurementKind, points: List<Measur
             ) {
                 items(points.asReversed(), key = { it.date.toEpochDay() }) { point ->
                     FlowRow(
-                        Modifier.fillMaxWidth(),
+                        Modifier.fillMaxWidth().clearAndSetSemantics {
+                            contentDescription = point.description(kind)
+                        },
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         itemVerticalAlignment = Alignment.CenterVertically
                     ) {
