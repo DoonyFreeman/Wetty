@@ -17,7 +17,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.LayoutBoundsHolder
 import androidx.compose.ui.layout.layoutBounds
@@ -179,104 +178,6 @@ internal fun Today(
                 onOpenDiary(selected)
             }
         )
-    }
-}
-
-@Composable
-private fun TodayMood(store: ProfileStore, diary: DiaryViewModel, date: LocalDate, enabled: Boolean, isToday: Boolean, onMore: () -> Unit, onJoy: () -> Unit) {
-    val read = rememberRead(store, date) { store.observeDiary(date) }
-    val entry = read.data
-    var joyRequested by remember(date) { mutableStateOf(false) }
-    LaunchedEffect(entry) {
-        if (joyRequested && entry?.get(DiaryCategory.Mood)?.singleOrNull() == "Радость") {
-            joyRequested = false
-            onJoy()
-        }
-    }
-
-    Column(
-        Modifier.fillMaxWidth(.94f)
-    ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f).padding(start = 32.dp).semantics { heading() }, contentAlignment = Alignment.Center) {
-                Label(if (isToday) "Как ты сегодня?" else "Настроение", 18, true)
-            }
-            TextButton(onClick = onMore, enabled = enabled, contentPadding = PaddingValues(4.dp)) {
-                Label("Ещё", 14, true, Berry)
-            }
-        }
-        DiaryMoodChoices(entry?.get(DiaryCategory.Mood).orEmpty(), enabled && entry != null) {
-            joyRequested = it == "Радость" && entry?.get(DiaryCategory.Mood)?.singleOrNull() != it
-            diary.setMood(store, date, it)
-        }
-        if (read.failed) {
-            TextButton(onClick = read::retry, enabled = enabled) { Label("Повторить загрузку настроения", 14, true, Berry) }
-        } else if (diary.moodErrorDay == date) {
-            Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-                Label("Не удалось сохранить настроение. Нажми на отметку ещё раз.", 14)
-            }
-        }
-    }
-}
-
-@Composable
-private fun TodayForecastCard(
-    forecast: CalendarForecast?,
-    today: LocalDate,
-    enabled: Boolean,
-    onOpenForecast: (LocalDate) -> Unit
-) {
-    Column(
-        Modifier.fillMaxWidth(.94f).padding(top = 24.dp).roseFramedGlass().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Box(Modifier.semantics { heading() }) { Label("Прогноз цикла", 21, true) }
-        if (forecast == null) {
-            Label(forecastUnavailable, 14)
-        } else {
-            ForecastDates(CalendarBand.Predicted, CalendarEstimate.Period.title, forecast.period, enabled, onOpenForecast)
-            forecast.fertile?.let { range ->
-                ForecastDates(
-                    CalendarBand.Fertile, CalendarEstimate.Fertile.title, range, enabled, onOpenForecast,
-                    past = range.endInclusive < today
-                )
-            }
-            Label(forecastNotice, 14)
-        }
-    }
-}
-
-@Composable
-private fun ForecastDates(
-    band: CalendarBand,
-    title: String,
-    dates: ClosedRange<LocalDate>,
-    enabled: Boolean,
-    onOpenForecast: (LocalDate) -> Unit,
-    past: Boolean = false
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            CalendarBandMarker(band)
-            Label(title, 15, true)
-        }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            dates.forecastDateLinks().forEach { link ->
-                TextButton(
-                    onClick = { onOpenForecast(link.date) },
-                    enabled = enabled,
-                    contentPadding = PaddingValues(horizontal = 8.dp)
-                ) {
-                    Label(link.label, 17, true, if (enabled) Berry else Plum.copy(alpha = .46f))
-                    Icon(
-                        painterResource(R.drawable.ic_settings_chevron), null,
-                        Modifier.padding(start = 4.dp).size(12.dp),
-                        tint = if (enabled) Berry else Plum.copy(alpha = .46f)
-                    )
-                }
-            }
-        }
-        if (past) Label("Это окно уже прошло", 14)
     }
 }
 

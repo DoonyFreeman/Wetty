@@ -32,18 +32,16 @@ internal fun MainScreen(
 ) {
     var tab by rememberSaveable { mutableStateOf(MainTab.Today) }
     val tabState = rememberSaveableStateHolder()
-    var selectedEpoch by rememberSaveable { mutableStateOf<Long?>(null) }
-    var calendarPreviewEpoch by rememberSaveable { mutableStateOf<Long?>(null) }
+    var dates by rememberSaveable { mutableStateOf(MainDates()) }
     var adding by rememberSaveable { mutableStateOf(false) }
     var previewingFuture by remember { mutableStateOf(false) }
     var diaryEpoch by rememberSaveable { mutableStateOf<Long?>(null) }
     var diaryCategory by rememberSaveable { mutableStateOf<DiaryCategory?>(null) }
     val diaryLocked = diary.saving || diary.pending != null
     val diaryDate = diaryEpoch?.let(LocalDate::ofEpochDay)
-    var editorEpoch by rememberSaveable { mutableStateOf<Long?>(null) }
-    var addingPeriod by rememberSaveable { mutableStateOf(false) }
+    var editor by rememberSaveable { mutableStateOf<PeriodRoute?>(null) }
     var settings by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
-    val selected = selectedEpoch?.let(LocalDate::ofEpochDay)?.coerceAtMost(today) ?: today
+    val selected = dates.selected(today)
     val lastStart = profile.lastStart
     val forecastEnabled = profile.preferences.calendarForecast
     val forecast = remember(profile.periods, forecastEnabled, today) {
@@ -51,12 +49,11 @@ internal fun MainScreen(
     }
 
     fun editPeriod(date: LocalDate) {
-        addingPeriod = false
-        editorEpoch = profile.periods.periodEditorDate(date).toEpochDay()
+        editor = PeriodRoute(profile.periods.periodEditorDate(date), adding = false)
     }
 
     fun selectDate(date: LocalDate) {
-        selectedEpoch = if (date == today) null else date.toEpochDay()
+        dates = dates.select(date, today)
     }
 
     fun openDiary(category: DiaryCategory?, date: LocalDate = selected) {
@@ -72,14 +69,13 @@ internal fun MainScreen(
     }
 
     fun openCalendar(date: LocalDate) {
-        calendarPreviewEpoch = date.takeIf { it > today }?.toEpochDay()
-        if (date <= today) selectDate(date)
+        dates = dates.openCalendar(date, today)
         tabState.removeState(MainTab.Calendar.name)
         tab = MainTab.Calendar
     }
 
-    LaunchedEffect(openReminderDiary, saving, diaryLocked, diaryDate, editorEpoch, addingPeriod) {
-        if (!openReminderDiary || saving || diaryLocked || diaryDate != null || editorEpoch != null || addingPeriod) {
+    LaunchedEffect(openReminderDiary, saving, diaryLocked, diaryDate, editor) {
+        if (!openReminderDiary || saving || diaryLocked || diaryDate != null || editor != null) {
             return@LaunchedEffect
         }
         settings = null
@@ -121,7 +117,7 @@ internal fun MainScreen(
                 }
             } else {
                 QuickAddHost(
-                    adding, selected, !saving, backgroundBlocked = modalOpen || editorEpoch != null,
+                    adding, selected, !saving, backgroundBlocked = modalOpen || editor != null,
                     onClose = { adding = false },
                     onMark = {
                         adding = false
@@ -158,14 +154,14 @@ internal fun MainScreen(
                             )
                             MainTab.Calendar -> CalendarScreen(
                                 store, profile, today, selected, forecast, enabled = !saving && !adding,
-                                initialPreview = calendarPreviewEpoch?.let(LocalDate::ofEpochDay),
+                                initialPreview = dates.calendarPreview,
                                 onSelectDate = ::selectDate, onEditPeriod = ::editPeriod,
                                 onOpenDiary = { openDiary(null, it) },
                                 onPreviewingFuture = { previewingFuture = it }
                             )
                             MainTab.Analytics -> AnalyticsScreen(
                                 store, profile.periods, today, saving || adding, edit = ::editPeriod,
-                                add = { addingPeriod = true; editorEpoch = today.toEpochDay() },
+                                add = { editor = PeriodRoute(today, adding = true) },
                                 export = onReport,
                                 openDiary = { date -> openDiary(DiaryCategory.Symptoms, date) }
                             )
@@ -199,12 +195,11 @@ internal fun MainScreen(
         )
     }
 
-    editorEpoch?.let { epoch ->
-        val date = LocalDate.ofEpochDay(epoch)
-        key(epoch) {
+    editor?.let { route ->
+        key(route) {
             PeriodEditor(
-                date, addingPeriod, profile.periods, today, saving,
-                onClose = { editorEpoch = null },
+                route.date, route.adding, profile.periods, today, saving,
+                onClose = { editor = null },
                 onSave = onPeriodChange
             )
         }
