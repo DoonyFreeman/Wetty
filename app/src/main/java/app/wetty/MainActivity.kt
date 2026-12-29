@@ -196,7 +196,7 @@ private fun Setup(
     if (confirm) {
         AlertDialog(onDismissRequest = { confirm = false },
             title = { Label("Удалить профиль?", 22, true) },
-            text = { Label("Имя, даты, дневник, закладки и настройки будут удалены с этого устройства.") },
+            text = { Label("Имя, даты, дневник, закладки и настройки будут удалены из Wetty. Копии, PDF и исходные файлы Flo останутся в выбранных папках.") },
             confirmButton = { TextButton({ confirm = false; persist { null } }) { Label("Удалить", bold = true) } },
             dismissButton = { TextButton({ confirm = false }) { Label("Отмена") } })
     }

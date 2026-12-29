@@ -157,6 +157,7 @@ internal fun SettingsScreen(
                         }
                     }
                     SettingsCard {
+                        EditorialText("Копии, PDF и исходные файлы Flo хранятся отдельно. При необходимости удали их из выбранных папок и облака.", 15)
                         TextButton(onClick = deleteProfile, enabled = enabled) {
                             Label("Удалить профиль", 16, true, Berry)
                         }
@@ -165,7 +166,7 @@ internal fun SettingsScreen(
                 SettingsPage.Transfer -> {
                     SettingsCard {
                         EditorialText("Зашифрованная копия", 19, bold = true)
-                        EditorialText("Сохрани файл на старом телефоне и открой его в Wetty на новом.", 16)
+                        EditorialText("Создай копию и проверь её паролем до удаления старой версии. На новом телефоне выбери «Восстановить из копии».", 16)
                         TextButton(onClick = transfer, enabled = enabled) {
                             Label("Создать или восстановить копию", 16, true, Berry)
                         }

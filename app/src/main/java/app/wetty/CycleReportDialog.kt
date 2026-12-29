@@ -105,7 +105,7 @@ internal fun CycleReportDialog(store: ProfileStore, model: CycleReportViewModel,
                                 EditorialText("Предпросмотр", 18, Modifier.semantics { heading() }, bold = true)
                                 EditorialText(step.report.periodLabel, 16)
                                 if (step.report.hasData) {
-                                    EditorialText("PDF без пароля. Доступ к файлу зависит от места сохранения.", 15)
+                                    EditorialText("PDF без пароля. Если выберешь облако, сервис получит отчёт. Удаление профиля не удалит файл.", 15)
                                 }
                             }
                             for (block in step.report.blocks) {
