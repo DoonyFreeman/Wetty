@@ -1,7 +1,5 @@
 package app.wetty
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -11,22 +9,13 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 internal val analyticsLocale: Locale = Locale.forLanguageTag("ru")
-private val historyMonth = DateTimeFormatter.ofPattern("LLLL", analyticsLocale)
-private val historyDate = DateTimeFormatter.ofPattern("d MMM yyyy", analyticsLocale)
-private val bleedingBar = Brush.verticalGradient(listOf(Color(0xFFFF87B3), Color(0xFFD52B71), Color(0xFFBB225E)))
 
 @Composable
 internal fun AnalyticsScreen(
@@ -57,7 +46,6 @@ internal fun AnalyticsScreen(
     }
 
     val summary = remember(periods, today, range) { periods.cycleSummary(today, range) }
-    val cycles = summary.cycles
     val current = periods.lastOrNull { it.start <= today }
     Column(
         Modifier.fillMaxSize().verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
@@ -74,82 +62,8 @@ internal fun AnalyticsScreen(
         RoseSegments(AnalyticsRange.entries.map { it.title }, range.ordinal, !saving) {
             range = AnalyticsRange.entries[it]
         }
-        Column(Modifier.fillMaxWidth().roseFramedGlass().padding(15.dp)) {
-            Box(Modifier.semantics { heading() }) { Label("Длина цикла", 23, true) }
-            if (summary.averageDays == null) {
-                Spacer(Modifier.height(8.dp))
-                Label(
-                    if (periods.size < 2) "График появится после двух отметок начала."
-                    else "За этот период нет завершённых циклов.",
-                    16
-                )
-            } else {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                    Label(daysLabel(summary.averageDays), 34, true, Berry)
-                    Label("в среднем", 16)
-                }
-                CycleChart(cycles)
-            }
-            if (cycles.isNotEmpty() || summary.bleedingCount > 0) {
-                FlowRow(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    itemVerticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (cycles.isNotEmpty()) Label("Завершённые циклы · ${cycles.size}", 13)
-                    TextButton(
-                        onClick = { showSummary = !showSummary }, enabled = !saving,
-                        modifier = Modifier.semantics { stateDescription = if (showSummary) "Раскрыто" else "Свёрнуто" }
-                    ) {
-                        Label(if (showSummary) "Скрыть сводку" else "Сводка", 15, true, Berry)
-                    }
-                }
-                if (showSummary) CycleDetails(summary)
-            }
-        }
-        Column(Modifier.fillMaxWidth().roseFramedGlass().padding(horizontal = 15.dp, vertical = 10.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween) {
-                Box(Modifier.weight(1f).semantics { heading() }) { Label("История циклов", 22, true) }
-                TextButton(onClick = add, enabled = !saving, contentPadding = PaddingValues(horizontal = 8.dp)) {
-                    Label("+ Добавить", 14, true, Berry)
-                }
-            }
-            if (cycles.isNotEmpty()) {
-                val maxDays = cycles.maxOf { it.days }.toFloat()
-                cycles.asReversed().take(shownRows).forEach { cycle ->
-                    CycleRow(cycle, maxDays, saving) { edit(cycle.period.start) }
-                }
-                if (cycles.size > shownRows) {
-                    TextButton(onClick = { shownRows += 12 }, enabled = !saving) { Label("Показать ещё", 15, true, Berry) }
-                }
-                if (cycles.any { it.period.bleedingDays != null }) {
-                    FlowRow(
-                        Modifier.padding(vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        LegendItem("Месячные", Color(0xFFD93177))
-                        LegendItem("Длина цикла", Color(0xFFB084C8))
-                    }
-                }
-            } else if (current == null) {
-                Label("Добавь дату начала месячных.", 15)
-            }
-        }
-        if (current != null) {
-            Row(
-                Modifier.fillMaxWidth().roseFramedGlass().clickable(enabled = !saving, role = Role.Button) { edit(current.start) }
-                    .padding(horizontal = 16.dp, vertical = 13.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
-                    Label("Текущий цикл", 16, true)
-                    Label("Начало · " + current.start.format(fullDate), 14)
-                }
-                Label("›", 23, true, Berry)
-            }
-        }
+        CycleSummaryCard(summary, periods.size >= 2, saving, showSummary) { showSummary = !showSummary }
+        CycleHistoryCard(summary, current, shownRows, saving, add, edit) { shownRows += 12 }
         SymptomAnalyticsCards(
             symptoms.data, symptoms.failed, today, range, expandedSymptomId,
             onExpandedChange = { expandedSymptomId = it },
@@ -157,75 +71,5 @@ internal fun AnalyticsScreen(
             openDiary = openDiary
         )
         MeasurementAnalyticsCard(measurements.data, measurements.failed, range, today) { measurements.retry() }
-    }
-}
-
-@Composable
-private fun CycleRow(cycle: CompletedCycle, maxDays: Float, saving: Boolean, onEdit: () -> Unit) {
-    val start = cycle.period.start
-    Row(
-        Modifier.fillMaxWidth().clip(Capsule).clickable(enabled = !saving, role = Role.Button, onClick = onEdit)
-            .heightIn(min = 48.dp).padding(horizontal = 3.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(Modifier.weight(1f)) {
-            Label(start.format(historyMonth).replaceFirstChar { it.uppercase() }, 15, true)
-            Label(start.format(historyDate), 12)
-        }
-        val bleeding = cycle.period.bleedingDays
-        Box(Modifier.weight(.9f)) {
-            Box(
-                Modifier.fillMaxWidth(cycle.days / maxDays).height(11.dp)
-                    .background(Brush.verticalGradient(listOf(Color(0xFFF1DDF9), Color(0xFFD8B6EA))), Capsule)
-            ) {
-                if (bleeding != null) {
-                    Box(Modifier.fillMaxWidth(bleeding.toFloat() / cycle.days).height(11.dp).background(bleedingBar, Capsule))
-                }
-            }
-        }
-        Box(Modifier.widthIn(min = 70.dp), contentAlignment = Alignment.CenterEnd) {
-            Label(daysLabel(cycle.days), 15, true, Berry)
-        }
-    }
-}
-
-@Composable
-private fun LegendItem(title: String, color: Color) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Box(Modifier.size(9.dp).background(color, Capsule))
-        Label(title, 12)
-    }
-}
-
-@Composable
-private fun CycleDetails(summary: CycleSummary) {
-    Column(
-        Modifier.fillMaxWidth().background(Color.White.copy(alpha = .46f),
-            androidx.compose.foundation.shape.RoundedCornerShape(18.dp)).padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        summary.lastDays?.let { SummaryValue("Последний завершённый цикл", daysLabel(it)) }
-        summary.shortest?.let { SummaryValue("Самый короткий", daysLabel(it)) }
-        summary.longest?.let { SummaryValue("Самый длинный", daysLabel(it)) }
-        summary.spread?.let { SummaryValue("Разница", daysLabel(it)) }
-        if (summary.averageBleedingDays == null) {
-            EditorialText("Для расчёта длительности месячных нужна дата окончания.", 14)
-        } else {
-            SummaryValue("Месячные в среднем", daysLabel(summary.averageBleedingDays))
-            EditorialText("Записей с известным концом ·\u00a0${summary.bleedingCount}", 14)
-        }
-    }
-}
-
-@Composable
-private fun SummaryValue(title: String, value: String) {
-    FlowRow(
-        Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
-        horizontalArrangement = Arrangement.SpaceBetween,
-        itemVerticalAlignment = Alignment.CenterVertically
-    ) {
-        EditorialText(title, 15, Modifier.padding(end = 8.dp))
-        EditorialText(value, 15, bold = true, color = Berry)
     }
 }

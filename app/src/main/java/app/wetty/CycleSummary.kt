@@ -26,3 +26,18 @@ internal fun List<Period>.cycleSummary(today: LocalDate, range: AnalyticsRange):
     }
     return CycleSummary(history, history.completedCycles(today, AnalyticsRange.All), durations)
 }
+
+internal data class CycleHistoryPage(
+    val rows: List<CompletedCycle>,
+    val maxDays: Float,
+    val hasMore: Boolean,
+    val hasBleeding: Boolean
+)
+
+// Keep the same scale when older rows appear.
+internal fun CycleSummary.historyPage(limit: Int) = CycleHistoryPage(
+    rows = cycles.asReversed().take(limit),
+    maxDays = longest?.toFloat() ?: 0f,
+    hasMore = cycles.size > limit,
+    hasBleeding = cycles.any { it.period.bleedingDays != null }
+)
