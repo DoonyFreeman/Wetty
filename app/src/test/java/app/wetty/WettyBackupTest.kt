@@ -52,6 +52,25 @@ class WettyBackupTest {
     }
 
     @Test
+    fun verificationComparesValuesEvenWhenCountsMatch() {
+        val file = backup.encrypt(password)
+        fun matches(current: WettyBackup) =
+            verifyWettyBackup(ByteArrayInputStream(file), password, today) { current }
+        assertTrue(matches(backup))
+        assertFalse(matches(backup.copy(bookmarks = setOf("sleep", "other"))))
+        assertFalse(matches(backup.copy(profile = backup.profile.copy(name = "Другое имя"))))
+        assertFalse(matches(backup.copy(diary = backup.diary.mapValues { DayEntry() })))
+        assertFalse(matches(backup.copy(profile = backup.profile.copy(
+            preferences = backup.profile.preferences.copy(calendarForecast = false)
+        ))))
+        assertFalse(matches(backup.copy(profile = backup.profile.copy(
+            periods = backup.profile.periods.dropLast(1) + Period(today.minusDays(9))
+        ))))
+        file[file.lastIndex] = (file.last().toInt() xor 1).toByte()
+        assertThrows(BackupAuthenticationException::class.java) { matches(backup) }
+    }
+
+    @Test
     fun roundTripIncludesEveryPortableField() {
         val file = backup.encrypt(password)
         assertFalse(file.toString(Charsets.UTF_8).contains("Тестовый профиль"))

@@ -19,9 +19,9 @@ internal sealed interface TransferStep {
     data class Options(val message: String? = null) : TransferStep
     data class NewPassword(val error: String? = null) : TransferStep
     data class Encrypted(val bytes: ByteArray, val choosing: Boolean = false) : TransferStep
-    data class EnterPassword(val uri: Uri, val error: String? = null) : TransferStep
+    data class EnterPassword(val uri: Uri, val verify: Boolean, val error: String? = null) : TransferStep
     data class Preview(val backup: WettyBackup, val error: String? = null) : TransferStep
-    data object PickingImport : TransferStep
+    data class PickingImport(val verify: Boolean) : TransferStep
     data object Busy : TransferStep
 }
 
@@ -30,7 +30,7 @@ internal class TransferViewModel : ViewModel() {
         private set
 
     val locked: Boolean
-        get() = step == TransferStep.Busy || step == TransferStep.PickingImport ||
+        get() = step == TransferStep.Busy || step is TransferStep.PickingImport ||
             (step as? TransferStep.Encrypted)?.choosing == true
 
     fun reset() {
@@ -46,8 +46,8 @@ internal class TransferViewModel : ViewModel() {
         step = file.copy(choosing = true)
     }
 
-    fun chooseImportFile() {
-        step = TransferStep.PickingImport
+    fun chooseImportFile(verify: Boolean) {
+        step = TransferStep.PickingImport(verify)
     }
 
     fun pickerUnavailable() {
@@ -55,10 +55,10 @@ internal class TransferViewModel : ViewModel() {
     }
 
     fun importFile(uri: Uri?) {
-        if (step != TransferStep.PickingImport) return
+        val picker = step as? TransferStep.PickingImport ?: return
         step = when {
             uri == null -> TransferStep.Options()
-            uri.scheme == ContentResolver.SCHEME_CONTENT -> TransferStep.EnterPassword(uri)
+            uri.scheme == ContentResolver.SCHEME_CONTENT -> TransferStep.EnterPassword(uri, picker.verify)
             else -> TransferStep.Options("Выбери файл через приложение «Файлы».")
         }
     }
@@ -88,11 +88,11 @@ internal class TransferViewModel : ViewModel() {
             if (uri.scheme != ContentResolver.SCHEME_CONTENT) throw IOException()
             val output = context.contentResolver.openOutputStream(uri, "wt") ?: throw IOException()
             output.use { it.write(file.bytes) }
-            TransferStep.Options("Зашифрованная копия сохранена.")
+            TransferStep.EnterPassword(uri, verify = true)
         }
     }
 
-    fun unlock(context: Context, password: CharArray) {
+    fun unlock(context: Context, store: ProfileStore, password: CharArray) {
         val input = step as? TransferStep.EnterPassword
         if (input == null) {
             password.fill(Char.MIN_VALUE)
@@ -107,7 +107,18 @@ internal class TransferViewModel : ViewModel() {
             }
         }) {
             val stream = context.contentResolver.openInputStream(input.uri) ?: throw IOException()
-            TransferStep.Preview(stream.use { readWettyBackup(it, password, LocalDate.now()) })
+            if (input.verify) {
+                val matches = stream.use {
+                    verifyWettyBackup(it, password, LocalDate.now()) { store.backup() }
+                }
+                TransferStep.Options(
+                    if (matches) "Копия проверена. Все сохранённые данные профиля совпадают. " +
+                        "Сохрани файл вне папки приложения, а пароль отдельно. После новых записей создай копию заново."
+                    else "Копия открылась, но данные отличаются. Не удаляй приложение. Создай и проверь новую копию."
+                )
+            } else {
+                TransferStep.Preview(stream.use { readWettyBackup(it, password, LocalDate.now()) })
+            }
         }
     }
 
@@ -123,7 +134,12 @@ internal class TransferViewModel : ViewModel() {
             } catch (_: SecurityException) {
                 // System permission on this device is managed separately.
             }
-            TransferStep.Options("Данные восстановлены.")
+            val needsPermission = preview.backup.profile.preferences.diaryReminder &&
+                !DiaryReminder.canNotify(context)
+            TransferStep.Options(
+                if (needsPermission) "Данные восстановлены. Чтобы получать напоминания, разреши уведомления в настройках Android."
+                else "Данные восстановлены."
+            )
         }
     }
 
@@ -139,6 +155,10 @@ internal class TransferViewModel : ViewModel() {
             } catch (failure: IOException) {
                 step = onError(failure)
             } catch (failure: SecurityException) {
+                step = onError(failure)
+            } catch (failure: IllegalArgumentException) {
+                step = onError(failure)
+            } catch (failure: UnsupportedOperationException) {
                 step = onError(failure)
             } catch (failure: GeneralSecurityException) {
                 step = onError(failure)

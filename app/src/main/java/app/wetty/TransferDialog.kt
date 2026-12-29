@@ -34,6 +34,15 @@ internal fun TransferDialog(store: ProfileStore, model: TransferViewModel, hasPr
     }
     val importPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { model.importFile(it) }
 
+    fun pickFile(verify: Boolean) {
+        model.chooseImportFile(verify)
+        try {
+            importPicker.launch(arrayOf("*/*"))
+        } catch (_: ActivityNotFoundException) {
+            model.pickerUnavailable()
+        }
+    }
+
     fun dismiss() {
         if (!model.locked) {
             model.reset()
@@ -55,27 +64,21 @@ internal fun TransferDialog(store: ProfileStore, model: TransferViewModel, hasPr
                     is TransferStep.Options -> {
                         step.message?.let { TransferStatus(it) }
                         if (hasProfile) {
-                            EditorialText("Копия включает профиль, историю циклов и дневника, настройки и закладки.", 16)
+                            EditorialText("Копия включает профиль, историю циклов и дневника, личные заметки, настройки и закладки.", 16)
                             TransferAction("Создать копию", action = model::beginExport)
+                            TransferAction("Проверить копию") { pickFile(verify = true) }
                         }
-                        TransferAction("Выбрать файл копии") {
-                            model.chooseImportFile()
-                            try {
-                                importPicker.launch(arrayOf("*/*"))
-                            } catch (_: ActivityNotFoundException) {
-                                model.pickerUnavailable()
-                            }
-                        }
+                        TransferAction("Выбрать файл копии") { pickFile(verify = false) }
                     }
                     is TransferStep.NewPassword -> {
                         EditorialText(
                             "Придумай пароль или фразу из 12–128 символов. Сохрани пароль отдельно от файла. " +
-                                "Он понадобится на новом телефоне.", 16
+                                "Wetty не хранит пароль и не сможет его восстановить.", 16
                         )
                         TransferPasswordForm(create = true, error = step.error) { model.prepareExport(store, it) }
                     }
                     is TransferStep.Encrypted -> {
-                        EditorialText("Копия зашифрована. Выбери, куда сохранить файл.", 16)
+                        EditorialText("Копия зашифрована. Выбери папку вне приложения. Если выберешь облако, файл попадёт в этот сервис. После сохранения проверь копию.", 16)
                         TransferAction("Сохранить файл", enabled = !step.choosing) {
                             model.chooseExportFile()
                             try {
@@ -86,8 +89,15 @@ internal fun TransferDialog(store: ProfileStore, model: TransferViewModel, hasPr
                         }
                     }
                     is TransferStep.EnterPassword -> {
-                        EditorialText("Введи пароль, заданный при создании копии.", 16)
-                        TransferPasswordForm(create = false, error = step.error) { model.unlock(context, it) }
+                        if (step.verify) {
+                            EditorialText("Не удаляй старую версию до проверки.", 16, bold = true)
+                            EditorialText("Введи пароль ещё раз. Сравним файл с сохранёнными данными без восстановления.", 16)
+                        } else {
+                            EditorialText("Введи пароль, заданный при создании копии.", 16)
+                        }
+                        TransferPasswordForm(create = false, error = step.error, verify = step.verify) {
+                            model.unlock(context, store, it)
+                        }
                     }
                     is TransferStep.Preview -> {
                         val backup = step.backup
@@ -105,7 +115,7 @@ internal fun TransferDialog(store: ProfileStore, model: TransferViewModel, hasPr
                         step.error?.let { TransferStatus(it) }
                         TransferAction("Восстановить данные") { model.restore(context, store) }
                     }
-                    TransferStep.Busy, TransferStep.PickingImport -> {
+                    TransferStep.Busy, is TransferStep.PickingImport -> {
                         CircularProgressIndicator(Modifier.size(24.dp))
                         TransferStatus("Подожди немного…")
                     }
@@ -120,7 +130,7 @@ internal fun TransferDialog(store: ProfileStore, model: TransferViewModel, hasPr
 }
 
 @Composable
-private fun TransferPasswordForm(create: Boolean, error: String?, submit: (CharArray) -> Unit) {
+private fun TransferPasswordForm(create: Boolean, error: String?, verify: Boolean = false, submit: (CharArray) -> Unit) {
     var password by remember { mutableStateOf("") }
     var confirmation by remember { mutableStateOf("") }
     val matches = !create || password == confirmation
@@ -129,7 +139,7 @@ private fun TransferPasswordForm(create: Boolean, error: String?, submit: (CharA
     error?.let { TransferStatus(it) }
     if (!matches && confirmation.isNotEmpty()) TransferStatus("Пароли отличаются.")
     TransferAction(
-        if (create) "Зашифровать копию" else "Открыть копию",
+        if (create) "Зашифровать копию" else if (verify) "Проверить копию" else "Открыть копию",
         enabled = matches && password.length >= MIN_BACKUP_PASSWORD
     ) {
         val secret = password.toCharArray()

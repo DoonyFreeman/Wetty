@@ -56,6 +56,15 @@ internal fun WettyBackup.encrypt(password: CharArray): ByteArray {
     }
 }
 
+// Read the actual document and validate it with the same decoder used for restore.
+// Fetch the current saved data last, after potentially slow provider and password operations.
+internal inline fun verifyWettyBackup(
+    input: InputStream,
+    password: CharArray,
+    today: LocalDate,
+    current: () -> WettyBackup
+): Boolean = readWettyBackup(input, password, today) == current()
+
 internal fun readWettyBackup(input: InputStream, password: CharArray, today: LocalDate): WettyBackup {
     val file = input.readBounded()
     if (file.size <= magic.size || !file.copyOf(magic.size).contentEquals(magic)) throw BackupFormatException()
