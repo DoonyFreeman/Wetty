@@ -1,6 +1,8 @@
 package app.wetty
 
 import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -10,8 +12,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.key
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -49,6 +51,9 @@ internal fun FloImportDialog(store: ProfileStore, model: FloImportViewModel, clo
         }
     }
 
+    var guide by rememberSaveable { mutableStateOf(false) }
+    var unavailable by remember { mutableStateOf(false) }
+    val activity = LocalContext.current
     val step = model.step
     Dialog(onDismissRequest = ::dismiss, properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn)) {
         Surface(shape = RoundedCornerShape(24.dp)) {
@@ -58,8 +63,35 @@ internal fun FloImportDialog(store: ProfileStore, model: FloImportViewModel, clo
                     LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         when (step) {
                             is FloImportStep.Pick -> {
-                                item { EditorialText("Выбери распакованный JSON, полученный от Flo. Сначала ты увидишь даты и пропуски.", 16) }
                                 step.error?.let { item { FloStatus(it) } }
+                                item { EditorialText("Переносим только даты месячных. До сохранения ты увидишь новые и пропущенные записи.", 16) }
+                                item {
+                                    TextButton(onClick = { guide = !guide }) {
+                                        Label(if (guide) "Скрыть инструкцию" else "Как получить файл из Flo?", 16, true, Berry)
+                                    }
+                                }
+                                if (guide) {
+                                    item { EditorialText("1. В Flo нажми на аватар → Помощь → Связаться с нами.", 16) }
+                                    item { EditorialText("2. Напиши в поддержку «Пришлите, пожалуйста, копию моих данных в формате JSON для переноса в другое приложение».", 16) }
+                                    item { EditorialText("В анонимном режиме Flo для выгрузки потребуется выйти из него и зарегистрироваться.", 15) }
+                                    item { EditorialText("3. Скачай файл на телефон. Если пришёл ZIP, распакуй его. В Wetty выбери файл JSON до 16 МБ. TXT не подойдёт.", 16) }
+                                    item { EditorialText("Выгрузка содержит личные данные. После проверки переноса удали ненужные копии.", 15) }
+                                    item {
+                                        TextButton(onClick = {
+                                            val url = Uri.parse("https://help.flo.health/hc/en-us/articles/360054973811-How-do-I-get-a-copy-of-my-data")
+                                            try {
+                                                activity.startActivity(Intent(Intent.ACTION_VIEW, url))
+                                            } catch (_: ActivityNotFoundException) {
+                                                unavailable = true
+                                            } catch (_: SecurityException) {
+                                                unavailable = true
+                                            }
+                                        }) { Label("Справка Flo в браузере", 15, true, Berry) }
+                                    }
+                                    if (unavailable) item { FloStatus("Браузер недоступен. Открой раздел «Помощь» в Flo.") }
+                                } else {
+                                    item { EditorialText("Выбери распакованный файл JSON из Flo.", 16) }
+                                }
                             }
                             is FloImportStep.Preview -> {
                                 val (additions, skipped) = step.dates
