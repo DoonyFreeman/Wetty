@@ -40,7 +40,7 @@ internal fun SettingsGroups(
             Modifier.size(80.dp).graphicsLayer {
                 scaleX = 1.24f
                 scaleY = 1.24f
-            })
+            }, colorFilter = wettyStillLight)
         Row(
             Modifier.widthIn(max = 275.dp).clip(Capsule).background(Color(0xFFF9CFE2))
                 .clickable(enabled = enabled, role = Role.Button, onClickLabel = "Изменить имя") { open(SettingsPage.Name) }
@@ -119,7 +119,7 @@ private fun SettingsRow(
                     val scale = if (page == SettingsPage.Wetty) 1.32f else 1f
                     scaleX = scale
                     scaleY = scale
-                })
+                }, colorFilter = if (page == SettingsPage.Wetty) wettyStillLight else null)
             Column(Modifier.weight(1f)) {
                 EditorialText(page.title, 19, bold = true)
                 if (compact) detail?.invoke()

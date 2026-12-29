@@ -11,7 +11,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
@@ -50,12 +54,12 @@ internal fun DiaryMoodChoices(selected: List<String>, enabled: Boolean, onSelect
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Box(
-                                Modifier.size(56.dp).then(
+                                Modifier.size(64.dp).moodShadow().then(
                                     if (active) Modifier.background(Color.White.copy(.65f), Capsule).border(2.dp, Berry, Capsule)
                                     else Modifier
                                 ), contentAlignment = Alignment.Center
                             ) {
-                                WettyArtwork(artwork.first, artwork.second, displaySize = 52.dp,
+                                WettyArtwork(artwork.first, artwork.second, displaySize = 61.dp,
                                     active = active && reaction == name, onFinished = { reaction = null })
                             }
                             Label(name, 12, active, if (active) Berry else Plum)
@@ -71,5 +75,16 @@ internal fun DiaryMoodChoices(selected: List<String>, enabled: Boolean, onSelect
                 Label("Снять отметку", 14, true, Berry)
             }
         }
+    }
+}
+
+private fun Modifier.moodShadow() = drawWithCache {
+    val foot = Offset(size.width / 2, size.height * .91f)
+    val shadow = Brush.radialGradient(
+        listOf(Berry.copy(.32f), Berry.copy(.14f), Color.Transparent),
+        center = foot, radius = size.width * .47f
+    )
+    onDrawBehind {
+        scale(1f, .16f, foot) { drawCircle(shadow, radius = size.width * .47f, center = foot) }
     }
 }

@@ -1,6 +1,7 @@
 package app.wetty
 
 import android.animation.ValueAnimator
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.ImageDecoder
 import android.graphics.drawable.Animatable2
 import android.graphics.drawable.AnimatedImageDrawable
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.graphics.asComposeColorFilter
 import androidx.compose.ui.layout.LayoutBoundsHolder
 import androidx.compose.ui.layout.onVisibilityChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -128,10 +130,19 @@ private class ClipCompletion(private var finish: (() -> Unit)?) : Animatable2.An
     }
 }
 
+// Grade the still and the animated drawable identically. Keep alpha and the dark facial details.
+private val wettyLight = ColorMatrixColorFilter(floatArrayOf(
+    1.24f, -.06f, -.03f, 0f, -8f,
+    -.10f, 1.23f, -.04f, 0f, -11f,
+    -.04f, -.04f, 1.23f, 0f, -10f,
+    0f, 0f, 0f, 1f, 0f
+))
+internal val wettyStillLight = wettyLight.asComposeColorFilter()
+
 @Composable
 internal fun WettyLayer(clip: AnimatedImageDrawable?, still: Int, modifier: Modifier) {
     if (clip == null) {
-        Image(painterResource(still), null, modifier)
+        Image(painterResource(still), null, modifier, colorFilter = wettyStillLight)
     } else {
         key(clip) {
             AndroidView(
@@ -139,6 +150,7 @@ internal fun WettyLayer(clip: AnimatedImageDrawable?, still: Int, modifier: Modi
                     ImageView(context).apply {
                         importantForAccessibility = ImageView.IMPORTANT_FOR_ACCESSIBILITY_NO
                         scaleType = ImageView.ScaleType.FIT_CENTER
+                        colorFilter = wettyLight
                         setImageDrawable(clip)
                     }
                 },

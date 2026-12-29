@@ -225,7 +225,7 @@ private fun DiarySummary(entry: DayEntry) {
         }
         Image(
             painterResource(R.drawable.wetty_calendar_joy), null,
-            Modifier.align(Alignment.TopEnd).padding(end = 10.dp).size(100.dp)
+            Modifier.align(Alignment.TopEnd).padding(end = 10.dp).size(100.dp), colorFilter = wettyStillLight
         )
     }
 }

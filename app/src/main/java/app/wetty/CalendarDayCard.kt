@@ -108,7 +108,7 @@ internal fun CalendarDayCard(
                 if (canWrite) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(Modifier.weight(1f)) { key(date) { DayMarks(store, date, enabled && expanded) } }
-                        Image(painterResource(R.drawable.wetty_calendar_joy), null, Modifier.size(104.dp))
+                        Image(painterResource(R.drawable.wetty_calendar_joy), null, Modifier.size(104.dp), colorFilter = wettyStillLight)
                     }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(onClick = { onOpenDiary(date) }, enabled = enabled && expanded) {
