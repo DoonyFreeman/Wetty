@@ -10,7 +10,17 @@ internal enum class DiarySymptom(val id: String, val title: String, val inSenten
     LowerAbdominalPain("lower_abdominal_pain", "Боль внизу живота", "боль внизу живота"),
     BackPain("back_pain", "Боль в спине", "боль в спине"),
     Itching("itching", "Зуд", "зуд"),
-    Burning("burning", "Жжение", "жжение")
+    Burning("burning", "Жжение", "жжение"),
+    Dryness("dryness", "Сухость", "сухость"),
+    Cramps("cramps", "Спазмы", "спазмы"),
+    BreastTenderness("breast_tenderness", "Чувствительность груди", "чувствительность груди"),
+    Dizziness("dizziness", "Головокружение", "головокружение"),
+    Swelling("swelling", "Отёки", "отёки"),
+    Acne("acne", "Высыпания", "высыпания"),
+    Insomnia("insomnia", "Бессонница", "бессонницу"),
+    Constipation("constipation", "Запор", "запор"),
+    Diarrhea("diarrhea", "Диарея", "диарею"),
+    AppetiteChange("appetite_change", "Изменение аппетита", "изменение аппетита")
 }
 
 internal enum class SymptomMark(val id: String, val label: String) {

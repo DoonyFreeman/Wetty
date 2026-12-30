@@ -5,6 +5,17 @@ import org.junit.Test
 import java.io.IOException
 
 class DiaryCodecTest {
+    @Test fun newSymptomsKeepSeverityAndLegacyValuesWhenMoodChanges() {
+        val raw = """{"Mood":["Радость"],"Symptoms":["Сонливость","Старая отметка"],
+            "symptom_marks":{"dryness":"moderate","dizziness":"absent"}}"""
+        val entry = DiaryCodec.decode(raw).withMood("Тревога")
+        val restored = DiaryCodec.decode(DiaryCodec.encode(entry))
+        assertEquals(entry, restored)
+        assertEquals(setOf("Сонливость", "Сухость"), restored.presentSymptoms.map { it.title }.toSet())
+        assertEquals(listOf("Тревога", "Сонливость", "Сухость", "Старая отметка"), restored.summaryBadges)
+        assertTrue(SymptomMark.Absent in restored.recordedSymptoms.values)
+    }
+
     private val mixed = """{
         "Mood":["Радость","Грусть"],"Note":["Тест\n2"],"Symptoms":["Старая отметка"],
         "Metrics":["Тест"],"Intimacy":["Близость"],"Medication":["A"],

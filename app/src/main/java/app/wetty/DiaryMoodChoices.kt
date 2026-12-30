@@ -20,6 +20,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 
+private val additionalMoods = listOf(
+    "Тревога", "Раздражение", "Нежность", "Злость", "Апатия", "Воодушевление"
+)
+
 private val moods = mapOf(
     "Радость" to Pair(R.drawable.wetty_mood_joy, R.drawable.wetty_mood_joy_static),
     "Спокойствие" to Pair(R.drawable.wetty_mood_calm, R.drawable.wetty_mood_calm_static),
@@ -68,6 +72,9 @@ internal fun DiaryMoodChoices(selected: List<String>, enabled: Boolean, onSelect
                 }
             }
         }
+    }
+    DiaryChoices(additionalMoods, enabled, { it == current }, { it }) { name ->
+        if (name != current) onSelect(name)
     }
     if (current != null) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
