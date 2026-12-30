@@ -35,7 +35,7 @@ internal fun SymptomAnalyticsCards(
     val current = analytics?.statistics
 
     Column(
-        Modifier.fillMaxWidth().roseFramedGlass().padding(15.dp),
+        Modifier.fillMaxWidth().lightCard().padding(15.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp),
         horizontalAlignment = Alignment.Start
     ) {

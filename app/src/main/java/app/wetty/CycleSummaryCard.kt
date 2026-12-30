@@ -21,7 +21,7 @@ internal fun CycleSummaryCard(
     onToggle: () -> Unit
 ) {
     val cycles = summary.cycles
-    Column(Modifier.fillMaxWidth().roseFramedGlass().padding(15.dp)) {
+    Column(Modifier.fillMaxWidth().lightCard().padding(15.dp)) {
         Box(Modifier.semantics { heading() }) { Label("Длина цикла", 23, true) }
         if (summary.averageDays == null) {
             Spacer(Modifier.height(8.dp))
@@ -32,7 +32,7 @@ internal fun CycleSummaryCard(
             )
         } else {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                Label(daysLabel(summary.averageDays), 34, true, Berry)
+                Label(daysLabel(summary.averageDays), 30, true)
                 Label("в среднем", 16)
             }
             CycleChart(cycles)
@@ -43,7 +43,7 @@ internal fun CycleSummaryCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 itemVerticalAlignment = Alignment.CenterVertically
             ) {
-                if (cycles.isNotEmpty()) Label("Завершённые циклы · ${cycles.size}", 13)
+                if (cycles.isNotEmpty()) Label("Циклов · ${cycles.size}", 15, true)
                 TextButton(
                     onClick = onToggle, enabled = !saving,
                     modifier = Modifier.semantics { stateDescription = if (showSummary) "Раскрыто" else "Свёрнуто" }
@@ -59,7 +59,7 @@ internal fun CycleSummaryCard(
 @Composable
 private fun CycleDetails(summary: CycleSummary) {
     Column(
-        Modifier.fillMaxWidth().background(Color.White.copy(alpha = .46f),
+        Modifier.fillMaxWidth().background(Plum.copy(alpha = .04f),
             androidx.compose.foundation.shape.RoundedCornerShape(18.dp)).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {

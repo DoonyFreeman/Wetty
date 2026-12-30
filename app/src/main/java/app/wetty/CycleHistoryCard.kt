@@ -32,7 +32,7 @@ internal fun CycleHistoryCard(
     onMore: () -> Unit
 ) {
     val page = remember(summary, shownRows) { summary.historyPage(shownRows) }
-    Column(Modifier.fillMaxWidth().roseFramedGlass().padding(horizontal = 15.dp, vertical = 10.dp)) {
+    Column(Modifier.fillMaxWidth().lightCard().padding(horizontal = 15.dp, vertical = 10.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween) {
             Box(Modifier.weight(1f).semantics { heading() }) { Label("История циклов", 22, true) }
@@ -62,7 +62,7 @@ internal fun CycleHistoryCard(
     }
     if (current != null) {
         Row(
-            Modifier.fillMaxWidth().roseFramedGlass().clickable(enabled = !saving, role = Role.Button) { edit(current.start) }
+            Modifier.fillMaxWidth().lightCard().clickable(enabled = !saving, role = Role.Button) { edit(current.start) }
                 .padding(horizontal = 16.dp, vertical = 13.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically

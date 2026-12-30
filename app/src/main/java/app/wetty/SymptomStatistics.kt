@@ -62,3 +62,8 @@ internal fun symptomHeatmapDays(
         SymptomHeatmapDay(date, marksByDate[date]?.get(symptom))
     }
 }
+
+internal fun SymptomStatistics.topSymptoms(): List<Pair<DiarySymptom, Int>> =
+    DiarySymptom.entries.mapNotNull { symptom ->
+        bySymptom[symptom]?.present?.takeIf { it > 0 }?.let { symptom to it }
+    }.sortedByDescending { it.second }.take(3)

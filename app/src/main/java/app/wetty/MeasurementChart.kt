@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -33,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
+private val measurementInk = Color(0xFF176D77)
 private val chartDate = DateTimeFormatter.ofPattern("dd.MM.yy", analyticsLocale)
 
 @Composable
@@ -43,19 +45,21 @@ internal fun MeasurementAnalyticsCard(
     today: LocalDate,
     onRetry: () -> Unit
 ) {
-    var kind by rememberSaveable { mutableStateOf(MeasurementKind.Weight) }
+    var choice by rememberSaveable(range) { mutableStateOf<MeasurementKind?>(null) }
+    val kind = readings.orEmpty().chartKind(choice)
     var showReadings by rememberSaveable(range, kind) { mutableStateOf(false) }
     Column(
-        Modifier.fillMaxWidth().roseFramedGlass().padding(15.dp),
+        Modifier.fillMaxWidth().lightCard().padding(15.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Box(Modifier.semantics { heading() }) { Label("Графики показателей", 23, true) }
+        Box(Modifier.semantics { heading() }) { Label("Измерения", 23, true) }
         when {
             failed -> {
                 Label("Не удалось открыть показатели.", 16)
                 TextButton(onClick = onRetry) { Label("Повторить", 15, true, Berry) }
             }
             readings == null -> CircularProgressIndicator()
+            readings.values.all { it.isEmpty() } -> Label("За этот период замеров нет.", 15)
             else -> {
                 RoseSegments(
                     listOf("Вес", "Темп. тела", "Базальная"),
@@ -63,7 +67,7 @@ internal fun MeasurementAnalyticsCard(
                     enabled = true,
                     weights = listOf(.75f, 1f, 1.25f)
                 ) {
-                    kind = MeasurementKind.entries[it]
+                    choice = MeasurementKind.entries[it]
                     showReadings = false
                 }
                 val timeline = remember(readings, kind, range, today) {
@@ -81,11 +85,13 @@ internal fun MeasurementAnalyticsCard(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         itemVerticalAlignment = Alignment.CenterVertically
                     ) {
-                        Label(kind.format(last.value), 30, true, Berry)
+                        Label(kind.format(last.value), 30, true, measurementInk)
                         Label(last.date.format(fullDate), 14)
                     }
                     MeasurementPlot(kind, timeline)
-                    Label("Точки показывают замеры. Линия прерывается в дни без записей.", 13)
+                    if (timeline.segments.size < timeline.points.size - 1) {
+                        Label("Разрывы линии — дни без замеров.", 13)
+                    }
                     FlowRow(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -111,8 +117,8 @@ private fun MeasurementPlot(kind: MeasurementKind, timeline: MeasurementTimeline
     val min = timeline.points.minOf { it.value.hundredths }
     val max = timeline.points.maxOf { it.value.hundredths }
     val step = maxOf(1, (max - min + 2) / 3)
-    val low = (min - step).coerceAtLeast(0)
     val span = step * 4
+    val low = ((min + max - span) / 2).coerceAtLeast(0)
     val height = 126.dp
 
     // Axis ticks can look like recorded values when visited separately by a screen reader.
@@ -146,10 +152,10 @@ private fun MeasurementPlot(kind: MeasurementKind, timeline: MeasurementTimeline
                     drawLine(Plum.copy(alpha = .21f), Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
                 }
                 timeline.segments.forEach { (first, second) ->
-                    drawLine(Berry, pointAt(first), pointAt(second), 2.dp.toPx(), cap = StrokeCap.Round)
+                    drawLine(measurementInk, pointAt(first), pointAt(second), 2.dp.toPx(), cap = StrokeCap.Round)
                 }
                 val radius = if (timeline.points.size > 80) 2.dp.toPx() else 3.5.dp.toPx()
-                timeline.points.forEach { point -> drawCircle(Berry, radius, pointAt(point)) }
+                timeline.points.forEach { point -> drawCircle(measurementInk, radius, pointAt(point)) }
             }
             if (timeline.from == timeline.through) {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {

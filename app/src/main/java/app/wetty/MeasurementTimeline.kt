@@ -28,3 +28,7 @@ internal fun measurementTimeline(
         .sortedBy { it.date }
     return MeasurementTimeline(from ?: points.firstOrNull()?.date ?: through, through, points)
 }
+
+// ProfileStore already restricts these series to the selected date range.
+internal fun Map<MeasurementKind, List<MeasurementPoint>>.chartKind(choice: MeasurementKind?): MeasurementKind =
+    choice ?: MeasurementKind.entries.firstOrNull { !this[it].isNullOrEmpty() } ?: MeasurementKind.Weight

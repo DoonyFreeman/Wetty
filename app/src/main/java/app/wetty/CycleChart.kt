@@ -2,7 +2,6 @@ package app.wetty
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -13,12 +12,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -28,7 +24,6 @@ import androidx.compose.ui.unit.dp
 import java.time.format.DateTimeFormatter
 
 private val chartMonth = DateTimeFormatter.ofPattern("LLL", analyticsLocale)
-private val chartRose = Color(0xFFD12771)
 private const val tickCount = 4
 
 @Composable
@@ -38,13 +33,13 @@ internal fun CycleChart(cycles: List<CompletedCycle>) {
         ?: cycles.lastIndex
     val min = cycles.minOf { it.days }
     val max = cycles.maxOf { it.days }
-    val step = (max - min + 7) / tickCount
-    val low = (min - step).coerceAtLeast(0)
-    val tick = maxOf(step, (max - low + 4) / tickCount)
+    // Centre the range with at least one day of headroom on either side.
+    val tick = (max - min + 2 + tickCount - 1) / tickCount
     val span = tick * tickCount
+    val low = ((max + min - span) / 2).coerceAtLeast(0)
     val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
-    val top = 38.dp * fontScale
-    val plotHeight = 122.dp
+    val top = 34.dp * fontScale
+    val plotHeight = maxOf(112.dp, 80.dp * fontScale)
     val markers = List(tickCount + 1) { low + tick * (tickCount - it) }
     val scroll = rememberScrollState()
 
@@ -53,14 +48,14 @@ internal fun CycleChart(cycles: List<CompletedCycle>) {
     Row(Modifier.fillMaxWidth().padding(top = 5.dp)) {
         Box(Modifier.widthIn(min = 29.dp).height(top + plotHeight + 15.dp).clearAndSetSemantics { }) {
             markers.forEachIndexed { index, value ->
-                Box(Modifier.align(Alignment.TopEnd).offset(y = top + plotHeight * (index.toFloat() / tickCount) - 8.dp)
+                Box(Modifier.align(Alignment.TopEnd).offset(y = top + plotHeight * (index.toFloat() / tickCount) - 8.dp * fontScale)
                     .padding(end = 4.dp)) {
-                    Label(value.toString(), 12, color = Plum.copy(alpha = .75f))
+                    Label(value.toString(), 12, color = Plum.copy(alpha = .82f))
                 }
             }
         }
         BoxWithConstraints(Modifier.weight(1f)) {
-            val cell = maxOf(maxWidth / cycles.size, 49.dp * fontScale)
+            val cell = maxOf(maxWidth / cycles.size, 52.dp * fontScale)
             val scrollDensity = LocalDensity.current
             val groupWidth = cell * cycles.size
             LaunchedEffect(cycles.first().period.start, cycles.last().period.start, groupWidth, maxWidth) {
@@ -78,47 +73,21 @@ internal fun CycleChart(cycles: List<CompletedCycle>) {
                             val positions = cycles.mapIndexed { index, cycle ->
                                 Offset(xStep * (index + .5f), size.height - plotHeight.toPx() * fraction(cycle))
                             }
-                            val axisColor = Plum.copy(alpha = .22f)
-                            drawLine(axisColor, Offset(0f, yTop), Offset(0f, size.height), 1.dp.toPx())
-                            drawLine(axisColor, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
                             repeat(tickCount + 1) { index ->
                                 val y = yTop + plotHeight.toPx() * index / tickCount
-                                drawLine(axisColor, Offset(0f, y), Offset(5.dp.toPx(), y), 1.dp.toPx())
+                                drawLine(Plum.copy(.14f), Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
                             }
-
-                            fun Path.trace() {
-                                moveTo(positions.first().x, positions.first().y)
-                                positions.zipWithNext().forEach { (from, to) ->
-                                    val mid = (from.x + to.x) / 2
-                                    cubicTo(mid, from.y, mid, to.y, to.x, to.y)
-                                }
-                            }
-                            if (positions.size > 1) {
-                                val area = Path().apply {
-                                    trace()
-                                    lineTo(positions.last().x, size.height)
-                                    lineTo(positions.first().x, size.height)
-                                    close()
-                                }
-                                drawPath(area, Brush.verticalGradient(
-                                    listOf(chartRose.copy(alpha = .49f), Color(0xFFFF83B4).copy(alpha = .05f)), yTop, size.height
-                                ))
-                                drawPath(Path().apply { trace() }, chartRose, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round))
+                            positions.zipWithNext().forEach { (from, to) ->
+                                drawLine(Berry, from, to, 2.5.dp.toPx(), cap = StrokeCap.Round)
                             }
                             val active = positions[selected]
-                            drawLine(chartRose.copy(alpha = .67f), active, Offset(active.x, size.height), 1.dp.toPx(),
+                            drawLine(Berry.copy(alpha = .67f), active, Offset(active.x, size.height), 1.dp.toPx(),
                                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx())))
                             positions.forEachIndexed { index, position ->
-                                val radius = if (index == selected) 8.dp.toPx() else 6.dp.toPx()
-                                drawCircle(Color(0x66D0276D), radius * 1.16f, position + Offset(0f, 1.5.dp.toPx()))
-                                drawCircle(
-                                    Brush.radialGradient(
-                                        listOf(Color(0xFFFFFBFF), Color(0xFFF97FAF), Color(0xFFD32C72)),
-                                        position - Offset(radius * .27f, radius * .42f), radius * 1.5f
-                                    ),
-                                    radius, position
-                                )
-                                drawCircle(Color(0xFFFFDBEE), radius, position, style = Stroke(.9.dp.toPx()))
+                                val radius = if (index == selected) 7.dp.toPx() else 4.dp.toPx()
+                                drawCircle(Color.White, radius + 1.5.dp.toPx(), position)
+                                drawCircle(Berry, radius, position)
+                                if (index == selected) drawCircle(Color.White, 3.dp.toPx(), position)
                             }
                         }
                         Row(Modifier.matchParentSize()) {
@@ -132,15 +101,17 @@ internal fun CycleChart(cycles: List<CompletedCycle>) {
                                 ) {
                                     Box(
                                         Modifier.align(Alignment.TopCenter)
-                                            .offset(y = top + plotHeight * (1f - fraction(cycle)) - (27.dp * fontScale))
+                                            .offset(y = top + plotHeight * (1f - fraction(cycle)) - (31.dp * fontScale))
                                             .clearAndSetSemantics { }
                                     ) {
                                         if (isSelected) {
-                                            Box(Modifier.background(chartRose, Capsule)
-                                                .border(1.dp, Color(0xFFFFBCDB), Capsule).padding(horizontal = 5.dp, vertical = 1.dp)) {
-                                                Label(duration, 12, true, Color.White)
+                                            Box(Modifier.background(Berry, Capsule)
+                                                .padding(horizontal = 7.dp, vertical = 1.dp)) {
+                                                Label(cycle.days.toString(), 13, true, Color.White)
                                             }
-                                        } else Label(cycle.days.toString(), 14, true)
+                                        } else Box(Modifier.background(Color.White, Capsule).padding(horizontal = 3.dp)) {
+                                            Label(cycle.days.toString(), 14, true)
+                                        }
                                     }
                                 }
                             }

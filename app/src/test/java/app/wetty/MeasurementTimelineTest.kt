@@ -10,6 +10,18 @@ class MeasurementTimelineTest {
         MeasurementPoint(today.minusDays(daysAgo), Measurement.parse(value)!!)
 
     @Test
+    fun opensAvailableSeriesInStableOrderAndHonorsExplicitEmptyChoice() {
+        val readings = mapOf(
+            MeasurementKind.BasalTemperature to listOf(point(0, "36.4")),
+            MeasurementKind.Weight to emptyList(),
+            MeasurementKind.BodyTemperature to listOf(point(1, "36.8"))
+        )
+        assertEquals(MeasurementKind.BodyTemperature, readings.chartKind(null))
+        assertEquals(MeasurementKind.Weight, readings.chartKind(MeasurementKind.Weight))
+        assertEquals(MeasurementKind.Weight, emptyMap<MeasurementKind, List<MeasurementPoint>>().chartKind(null))
+    }
+
+    @Test
     fun keepsActualDatesAndBreaksTheLineAcrossMissingDays() {
         val earliest = point(7, "65")
         val adjacent = point(6, "64,9")

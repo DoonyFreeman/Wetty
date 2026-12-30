@@ -63,6 +63,8 @@ internal fun AnalyticsScreen(
             range = AnalyticsRange.entries[it]
         }
         CycleSummaryCard(summary, periods.size >= 2, saving, showSummary) { showSummary = !showSummary }
+        symptoms.data?.statistics?.let { SymptomOverview(it) }
+        MeasurementAnalyticsCard(measurements.data, measurements.failed, range, today) { measurements.retry() }
         CycleHistoryCard(summary, current, shownRows, saving, add, edit) { shownRows += 12 }
         SymptomAnalyticsCards(
             symptoms.data, symptoms.failed, today, range, expandedSymptomId,
@@ -70,6 +72,5 @@ internal fun AnalyticsScreen(
             onRetry = symptoms::retry,
             openDiary = openDiary
         )
-        MeasurementAnalyticsCard(measurements.data, measurements.failed, range, today) { measurements.retry() }
     }
 }

@@ -9,6 +9,20 @@ class SymptomStatisticsTest {
     private val today = LocalDate.of(2026, 12, 27)
 
     @Test
+    fun overviewRanksOnlyPresentDaysAndSkipsAbsences() {
+        val marks = mapOf(
+            DiarySymptom.Headache to SymptomMark.Mild,
+            DiarySymptom.Pain to SymptomMark.Absent,
+            DiarySymptom.Fatigue to SymptomMark.Strong
+        )
+        val stats = symptomStatistics(mapOf(
+            today to DayEntry(symptomMarks = marks),
+            today.minusDays(3) to DayEntry(symptomMarks = mapOf(DiarySymptom.Fatigue to SymptomMark.Mild))
+        ), today, AnalyticsRange.All)
+        assertEquals(listOf(DiarySymptom.Fatigue to 2, DiarySymptom.Headache to 1), stats.topSymptoms())
+    }
+
+    @Test
     fun onlyExplicitAbsenceCountsAndSeveralSymptomsShareOneDay() {
         val fatigue = DiarySymptom.Fatigue
         val headache = DiarySymptom.Headache
