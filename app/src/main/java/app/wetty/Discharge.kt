@@ -5,7 +5,10 @@ internal enum class DischargeTexture(val id: String, val label: String) {
     Creamy("creamy", "Кремообразные"),
     Sticky("sticky", "Липкие"),
     Stretchy("stretchy", "Тягучие"),
-    Clumpy("clumpy", "Комковатые")
+    Clumpy("clumpy", "Комковатые"),
+    Thick("thick", "Густые"),
+    Foamy("foamy", "Пенистые"),
+    Mucous("mucous", "Слизистые")
 }
 
 internal enum class DischargeColor(val id: String, val label: String) {
@@ -25,23 +28,26 @@ internal enum class DischargeAmount(val id: String, val label: String) {
 }
 
 internal data class Discharge(
-    val texture: DischargeTexture? = null,
+    val textures: Set<DischargeTexture> = emptySet(),
     val color: DischargeColor? = null,
     val amount: DischargeAmount? = null
 ) {
     val isEmpty: Boolean
-        get() = texture == null && color == null && amount == null
+        get() = textures.isEmpty() && color == null && amount == null
+
+    fun toggle(texture: DischargeTexture): Discharge =
+        copy(textures = if (texture in textures) textures - texture else textures + texture)
 
     companion object {
-        fun fromIds(textureId: String, colorId: String, amountId: String): Discharge? {
-            val texture = DischargeTexture.entries.firstOrNull { it.id == textureId }
+        fun fromIds(textureIds: List<String>, colorId: String, amountId: String): Discharge? {
+            val textures = DischargeTexture.entries.filterTo(mutableSetOf()) { it.id in textureIds }
+            if (textures.size != textureIds.size) return null
             val color = DischargeColor.entries.firstOrNull { it.id == colorId }
             val amount = DischargeAmount.entries.firstOrNull { it.id == amountId }
-            if (texture == null && textureId.isNotEmpty() ||
-                color == null && colorId.isNotEmpty() ||
+            if (color == null && colorId.isNotEmpty() ||
                 amount == null && amountId.isNotEmpty()
             ) return null
-            return Discharge(texture, color, amount)
+            return Discharge(textures, color, amount)
         }
     }
 }

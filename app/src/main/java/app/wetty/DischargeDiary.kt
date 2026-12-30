@@ -16,7 +16,9 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun DischargeSection(record: Discharge, enabled: Boolean, onEdit: () -> Unit) {
     if (!record.isEmpty) {
-        Label(listOfNotNull(record.texture?.label, record.color?.label, record.amount?.label).joinToString(" · "), 16)
+        val labels = DischargeTexture.entries.filter { it in record.textures }.map { it.label } +
+            listOfNotNull(record.color?.label, record.amount?.label)
+        Label(labels.joinToString(" · "), 16)
     }
     TextButton(enabled = enabled, onClick = onEdit) {
         Label(if (record.isEmpty) "Отметить выделения" else "Изменить отметку", 15, true, Berry)
@@ -36,10 +38,10 @@ internal fun DischargeEditorDialog(
         title = { Label("Выделения", 22, true) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Label("Любое поле можно оставить пустым.", 15)
+                Label("Можно выбрать несколько признаков. Цвет и количество — по одному, если хочешь.", 15)
                 Box(Modifier.semantics { heading() }) { Label("Характер", 17, true) }
-                DiaryChoices(DischargeTexture.entries, true, { it == draft.texture }, { it.label }) {
-                    onChange(draft.copy(texture = it.takeUnless { option -> option == draft.texture }))
+                DiaryChoices(DischargeTexture.entries, true, { it in draft.textures }, { it.label }) {
+                    onChange(draft.toggle(it))
                 }
                 Box(Modifier.semantics { heading() }) { Label("Цвет", 17, true) }
                 DiaryChoices(DischargeColor.entries, true, { it == draft.color }, { it.label }) {

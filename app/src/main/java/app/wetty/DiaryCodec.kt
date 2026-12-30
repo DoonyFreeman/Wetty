@@ -41,9 +41,13 @@ internal object DiaryCodec {
             val symptoms = if (DiaryCategory.Symptoms in categories) json.readSymptomMarks() else emptyMap()
             val discharge = if (DiaryCategory.Discharge in categories && json.has("discharge")) {
                 val record = json.getJSONObject("discharge")
-                Discharge.fromIds(
-                    record.optString("texture"), record.optString("color"), record.optString("amount")
-                ) ?: throw JSONException("Unknown discharge mark")
+                val textures = if (record.has("textures")) {
+                    if (record.has("texture")) throw JSONException("Conflicting discharge formats")
+                    val values = record.getJSONArray("textures")
+                    if (values.length() > DischargeTexture.entries.size) throw JSONException("Too many textures")
+                    List(values.length()) { values.getString(it) }
+                } else listOfNotNull(record.optString("texture").takeIf { it.isNotEmpty() })
+                Discharge.fromIds(textures, record.optString("color"), record.optString("amount")) ?: throw JSONException("Unknown discharge mark")
             } else Discharge()
             val measurements = if (DiaryCategory.Metrics in categories) json.readMeasurements() else emptyMap()
             DayEntry(marks, events, libido, symptoms, discharge, measurements)
@@ -70,7 +74,9 @@ internal object DiaryCodec {
         }
         if (!entry.discharge.isEmpty) {
             json.put("discharge", JSONObject().apply {
-                entry.discharge.texture?.let { put("texture", it.id) }
+                val textures = entry.discharge.textures
+                if (textures.size == 1) put("texture", textures.single().id)
+                else if (textures.isNotEmpty()) put("textures", JSONArray(textures.map { it.id }))
                 entry.discharge.color?.let { put("color", it.id) }
                 entry.discharge.amount?.let { put("amount", it.id) }
             })

@@ -16,6 +16,38 @@ class DiaryCodecTest {
         assertTrue(SymptomMark.Absent in restored.recordedSymptoms.values)
     }
 
+    @Test fun legacyTextureSurvivesAddingAndRemovingAnotherChoice() {
+        val entry = DiaryCodec.decode("""{"discharge":{"texture":"sticky","amount":"heavy"},"Mood":["Грусть"]}""")
+        val original = Discharge(setOf(DischargeTexture.Sticky), amount = DischargeAmount.Heavy)
+        assertEquals(original, entry.discharge)
+        val single = org.json.JSONObject(DiaryCodec.encode(entry)).getJSONObject("discharge")
+        assertEquals("sticky", single.getString("texture"))
+        assertFalse(single.has("textures"))
+        val edited = entry.copy(discharge = entry.discharge.toggle(DischargeTexture.Thick))
+        val restored = DiaryCodec.decode(DiaryCodec.encode(edited))
+        assertEquals(setOf(DischargeTexture.Sticky, DischargeTexture.Thick), restored.discharge.textures)
+        assertEquals(entry, restored.copy(discharge = restored.discharge.toggle(DischargeTexture.Thick)))
+        assertTrue(Discharge().toggle(DischargeTexture.Sticky).toggle(DischargeTexture.Sticky).isEmpty)
+    }
+
+    @Test fun changingMoodKeepsMultipleDischargeTextures() {
+        val raw = """{"discharge":{"textures":["sticky","creamy"],"color":"white"}}"""
+        val entry = DiaryCodec.decode(raw).withMood("Апатия")
+        val encoded = DiaryCodec.encode(entry)
+        assertTrue(encoded.contains("sticky"))
+        assertTrue(encoded.contains("creamy"))
+        assertEquals(entry, DiaryCodec.decode(encoded))
+    }
+
+    @Test fun malformedTexturesCannotBeSilentlyOverwritten() {
+        for (fields in listOf(
+            """"textures":["unknown"]""", """"textures":["sticky","sticky"]""",
+            """"textures":["sticky"],"texture":"creamy"""", """"textures":"sticky""""
+        )) {
+            assertThrows(IOException::class.java) { DiaryCodec.decode("""{"discharge":{$fields}}""") }
+        }
+    }
+
     private val mixed = """{
         "Mood":["Радость","Грусть"],"Note":["Тест\n2"],"Symptoms":["Старая отметка"],
         "Metrics":["Тест"],"Intimacy":["Близость"],"Medication":["A"],

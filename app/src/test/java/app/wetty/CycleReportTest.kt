@@ -74,7 +74,7 @@ class CycleReportTest {
     @Test
     fun dischargeDetailsStayOutOfAllPdfSections() {
         val diary = mapOf(today to DayEntry(
-            discharge = Discharge(DischargeTexture.Creamy, DischargeColor.White, DischargeAmount.Light)
+            discharge = Discharge(setOf(DischargeTexture.Creamy), DischargeColor.White, DischargeAmount.Light)
         ))
         val report = CycleReport.build(AnalyticsRange.All, today, ReportSection.entries.toSet(), emptyList(), diary)
         assertFalse(report.hasData)

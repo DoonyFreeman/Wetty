@@ -37,6 +37,7 @@ private const val symptomVersion = 3
 private const val dischargeVersion = 4
 private const val measurementVersion = 5
 private const val reminderVersion = 6
+private const val multiTextureVersion = 7
 private const val saltLength = 16
 private const val nonceLength = 12
 private const val tagBits = 128
@@ -50,7 +51,7 @@ internal fun WettyBackup.encrypt(password: CharArray): ByteArray {
     try {
         val header = ByteArray(headerLength).also(SecureRandom()::nextBytes)
         magic.copyInto(header)
-        header[magic.size] = reminderVersion.toByte()
+        header[magic.size] = multiTextureVersion.toByte()
         return header + backupCipher(Cipher.ENCRYPT_MODE, header, password).doFinal(plaintext)
     } finally {
         plaintext.fill(0)
@@ -70,7 +71,7 @@ internal fun readWettyBackup(input: InputStream, password: CharArray, today: Loc
     val file = input.readBounded()
     if (file.size <= magic.size || !file.copyOf(magic.size).contentEquals(magic)) throw BackupFormatException()
     val version = file[magic.size].toInt()
-    if (version !in legacyVersion..reminderVersion) throw BackupVersionException()
+    if (version !in legacyVersion..multiTextureVersion) throw BackupVersionException()
     if (file.size < headerLength + tagBits / Byte.SIZE_BITS) throw BackupFormatException()
 
     val plaintext = try {
@@ -177,7 +178,8 @@ private fun WettyBackup.encode(): ByteArray {
                         writeUTF(symptom.id)
                         writeUTF(mark.id)
                     }
-                    writeUTF(entry.discharge.texture?.id.orEmpty())
+                    writeCount(entry.discharge.textures.size, DischargeTexture.entries.size)
+                    for (texture in entry.discharge.textures) writeUTF(texture.id)
                     writeUTF(entry.discharge.color?.id.orEmpty())
                     writeUTF(entry.discharge.amount?.id.orEmpty())
                     writeCount(entry.measurements.size, MeasurementKind.entries.size)
@@ -272,7 +274,10 @@ private fun decodeBackup(bytes: ByteArray, today: LocalDate, version: Int): Wett
                             }
                         } else emptyMap()
                         val discharge = if (version >= dischargeVersion) {
-                            Discharge.fromIds(readText(32), readText(32), readText(32)) ?: throw BackupFormatException()
+                            val textures = if (version >= multiTextureVersion) {
+                                List(readCount(DischargeTexture.entries.size)) { readText(32) }
+                            } else listOfNotNull(readText(32).takeIf { it.isNotEmpty() })
+                            Discharge.fromIds(textures, readText(32), readText(32)) ?: throw BackupFormatException()
                         } else Discharge()
                         val measurements = if (version >= measurementVersion) buildMap {
                             repeat(readCount(MeasurementKind.entries.size)) {
