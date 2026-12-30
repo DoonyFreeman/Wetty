@@ -37,6 +37,9 @@ internal fun BoxScope.QuickAddHost(
     store: ProfileStore,
     diary: DiaryViewModel,
     enabled: Boolean,
+    category: DiaryCategory?,
+    onCategory: (DiaryCategory?) -> Unit,
+    periodRecorded: Boolean,
     backgroundBlocked: Boolean,
     onClose: () -> Unit,
     onMark: () -> Unit,
@@ -69,9 +72,10 @@ internal fun BoxScope.QuickAddHost(
         exit = fadeOut(tween(125, delayMillis = 115)) +
             slideOutVertically(tween(240, easing = FastOutSlowInEasing)) { it / 11 }
     ) {
+        val scroll = key(category) { rememberScrollState() }
         Column(
             Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(horizontal = 12.dp)
-                .verticalScroll(rememberScrollState()).padding(bottom = 9.dp)
+                .verticalScroll(scroll).padding(bottom = 9.dp)
         ) {
             val shape = RoundedCornerShape(34.dp)
             Box(Modifier.fillMaxWidth()) {
@@ -108,7 +112,7 @@ internal fun BoxScope.QuickAddHost(
                 ) {
                     Column(Modifier.fillMaxWidth(.71f).padding(start = 8.dp, bottom = 10.dp)) {
                         Text(
-                            "Быстрые отметки", Modifier.semantics { heading() }, color = Plum,
+                            category?.title ?: "Быстрые отметки", Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite }, color = Plum,
                             fontFamily = Nunito, fontWeight = FontWeight.Black,
                             fontSize = 21.sp, lineHeight = 25.sp
                         )
@@ -118,7 +122,8 @@ internal fun BoxScope.QuickAddHost(
                         )
                     }
                     key(selected) {
-                        QuickFields(store, diary, selected, today, enabled && adding, onMark, onClose)
+                        QuickFields(store, diary, selected, today, enabled && adding,
+                            category, onCategory, periodRecorded, onMark, onClose)
                     }
                 }
                 if (showPeek) WettyLayer(layers.getOrNull(1), R.drawable.wetty_peek_in_static_front, peek)

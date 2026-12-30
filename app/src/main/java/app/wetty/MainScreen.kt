@@ -36,6 +36,7 @@ internal fun MainScreen(
     val tabState = rememberSaveableStateHolder()
     var dates by rememberSaveable { mutableStateOf(MainDates()) }
     var adding by rememberSaveable { mutableStateOf(false) }
+    var quickCategory by rememberSaveable { mutableStateOf<DiaryCategory?>(null) }
     var quickDay by rememberSaveable { mutableLongStateOf(today.toEpochDay()) }
     var previewingFuture by remember { mutableStateOf(false) }
     var diaryEpoch by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -106,6 +107,7 @@ internal fun MainScreen(
     BackHandler(enabled = diaryDate == null && (diaryLocked || !saving && (adding || settings != null || tab != MainTab.Today))) {
         when {
             diaryLocked -> Unit
+            adding && quickCategory != null -> quickCategory = null
             adding -> adding = false
             settings != null -> backFromSettings()
             else -> tab = MainTab.Today
@@ -130,8 +132,11 @@ internal fun MainScreen(
                     )
                 }
             } else {
+                val quickDate = LocalDate.ofEpochDay(quickDay)
                 QuickAddHost(
-                    adding, LocalDate.ofEpochDay(quickDay), today, store, diary, !saving,
+                    adding, quickDate, today, store, diary, !saving,
+                    category = quickCategory, onCategory = { quickCategory = it },
+                    periodRecorded = adding && profile.periods.cycleDate(quickDate, null).recorded != null,
                     backgroundBlocked = modalOpen || editor != null,
                     onClose = { if (!diary.saving && diary.pending == null) adding = false },
                     onMark = {
@@ -208,7 +213,10 @@ internal fun MainScreen(
                 tab = it
             },
             onAdd = {
-                if (!adding) quickDay = (diaryDate ?: selected).toEpochDay()
+                if (!adding) {
+                    quickCategory = null
+                    quickDay = (diaryDate ?: selected).toEpochDay()
+                }
                 diaryDate?.let(::selectDate)
                 closeDiary()
                 adding = !adding

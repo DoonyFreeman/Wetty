@@ -32,7 +32,9 @@ private val moods = mapOf(
 )
 
 @Composable
-internal fun DiaryMoodChoices(selected: List<String>, enabled: Boolean, onSelect: (String?) -> Unit) {
+internal fun DiaryMoodChoices(
+    selected: List<String>, enabled: Boolean, keepClearButton: Boolean = false, onSelect: (String?) -> Unit
+) {
     var reaction by remember { mutableStateOf<String?>(null) }
     val current = selected.singleOrNull()
     if (selected.size > 1) {
@@ -76,10 +78,10 @@ internal fun DiaryMoodChoices(selected: List<String>, enabled: Boolean, onSelect
     DiaryChoices(additionalMoods, enabled, { it == current }, { it }) { name ->
         if (name != current) onSelect(name)
     }
-    if (current != null) {
+    if (current != null || keepClearButton) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            TextButton(onClick = { onSelect(null) }, enabled = enabled) {
-                Label("Снять отметку", 14, true, Berry)
+            TextButton(onClick = { onSelect(null) }, enabled = enabled && current != null) {
+                Label("Снять отметку", 14, true, if (current != null) Berry else Plum.copy(.6f))
             }
         }
     }

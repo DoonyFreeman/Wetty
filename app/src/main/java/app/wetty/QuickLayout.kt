@@ -10,6 +10,9 @@ internal enum class QuickItem(val category: DiaryCategory?) {
     Note(DiaryCategory.Note),
     Period(null);
 
+    fun hasRecord(entry: DayEntry, periodRecorded: Boolean): Boolean =
+        if (category == null) periodRecorded else entry.hasQuickRecord(category)
+
     val title get() = category?.title ?: "Месячные"
 }
 
@@ -44,4 +47,12 @@ internal data class QuickLayout(
             return if (hidden.size == order.size) QuickLayout() else QuickLayout(order, hidden)
         }
     }
+}
+
+internal fun DayEntry.hasQuickRecord(category: DiaryCategory): Boolean = when (category) {
+    DiaryCategory.Intimacy -> hasIntimacy
+    DiaryCategory.Symptoms -> symptomMarks.isNotEmpty() || this[category].isNotEmpty()
+    DiaryCategory.Metrics -> measurements.isNotEmpty() || this[category].isNotEmpty()
+    DiaryCategory.Discharge -> !discharge.isEmpty
+    else -> this[category].isNotEmpty()
 }

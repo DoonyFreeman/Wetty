@@ -24,6 +24,9 @@ internal fun QuickFields(
     date: LocalDate,
     today: LocalDate,
     enabled: Boolean,
+    category: DiaryCategory?,
+    onCategory: (DiaryCategory?) -> Unit,
+    periodRecorded: Boolean,
     onMark: () -> Unit,
     onClose: () -> Unit
 ) {
@@ -43,9 +46,12 @@ internal fun QuickFields(
 
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
         itemVerticalAlignment = Alignment.CenterVertically) {
-        QuickSettingsButton(store, ready, "Настроить")
+        if (category == null) QuickSettingsButton(store, ready, "Настроить")
+        else TextButton(enabled = ready, onClick = { onCategory(null) }) { Label("‹ Все разделы", 15, true, Berry) }
         if (diary.saving) Label("Сохраняем…", 14)
-        else if (pending == null && shown?.isEmpty == false) Label("✓ Сохранено", 14, true, Berry)
+        else if (category != null && pending == null && shown != null &&
+            shown.hasQuickRecord(category)
+        ) Label("✓ Сохранено", 14, true, Berry)
     }
     if (date > today) Label("Дата на телефоне изменилась. Этот день пока доступен только для просмотра.", 15)
     when {
@@ -55,32 +61,33 @@ internal fun QuickFields(
         }
         shown == null || layout.loading -> CircularProgressIndicator()
         else -> {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                layout.data?.visible?.forEach { item ->
-                    key(item) {
-                        val category = item.category
-                        when (category) {
-                            null -> TextButton(enabled = editable, onClick = onMark) { Label("Месячные", 17, true, Berry) }
-                            DiaryCategory.Intimacy -> QuickIntimacy(shown, editable, diary, date, ::save)
-                            else -> Column(Modifier.fillMaxWidth().background(Color.White.copy(.8f), RoundedCornerShape(20.dp))
-                                .padding(horizontal = 10.dp, vertical = 6.dp)) {
-                                Row(Modifier.semantics(mergeDescendants = true) { heading() },
-                                    verticalAlignment = Alignment.CenterVertically) {
-                                    Image(painterResource(category.icon), null, Modifier.size(32.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Label(category.title, 18, true)
-                                }
-                                DiaryFields(category, shown, editable, diary, date, ::save, quick = true)
-                            }
-                        }
+            when (category) {
+                null -> QuickTiles(layout.data?.visible.orEmpty(), shown, periodRecorded, editable) { item ->
+                    when (val target = item.category) {
+                        null -> onMark()
+                        DiaryCategory.Discharge -> diary.dischargeEditor =
+                            DiaryViewModel.DischargeEditor(date, shown.discharge)
+                        DiaryCategory.Note -> diary.editor =
+                            DiaryViewModel.Editor(date, target, shown[target].firstOrNull().orEmpty())
+                        DiaryCategory.Medication -> if (shown[target].isEmpty()) {
+                            diary.editor = DiaryViewModel.Editor(date, target, "")
+                        } else onCategory(target)
+                        else -> onCategory(target)
                     }
+                }
+                DiaryCategory.Intimacy -> QuickIntimacy(shown, editable, diary, date, ::save)
+                else -> Column(Modifier.fillMaxWidth().background(Color.White.copy(.8f), RoundedCornerShape(20.dp))
+                    .padding(horizontal = 10.dp, vertical = 6.dp)) {
+                    DiaryFields(category, shown, editable, diary, date, ::save, quick = true)
                 }
             }
             if (enabled && date <= today) DiaryEditors(diary, date, shown, ::save)
         }
     }
-    Spacer(Modifier.height(10.dp))
-    RoseButton("Готово", Modifier.fillMaxWidth(), enabled = ready, onClick = onClose)
+    if (category != null) {
+        Spacer(Modifier.height(10.dp))
+        RoseButton("Готово", Modifier.fillMaxWidth(), enabled = ready, onClick = onClose)
+    }
     if (pending != null && !diary.saving) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = {},
@@ -109,7 +116,9 @@ private fun QuickIntimacy(
             verticalAlignment = Alignment.CenterVertically) {
             Image(painterResource(R.drawable.quick_intimacy), null, Modifier.size(36.dp))
             Spacer(Modifier.width(6.dp))
-            Box(Modifier.weight(1f)) { Label("Близость", 18, true) }
+            Box(Modifier.weight(1f)) {
+                Label(if (shown.canToggleIntimacy) "Отметить близость" else "Записи за день", 16, true)
+            }
             if (shown.canToggleIntimacy) androidx.compose.material3.Checkbox(shown.hasIntimacy, null)
             else Label("Записей: ${events.size}", 14, true)
         }

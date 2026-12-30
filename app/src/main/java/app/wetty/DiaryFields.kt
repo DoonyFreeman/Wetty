@@ -20,7 +20,7 @@ internal fun DiaryFields(
     quick: Boolean = false
 ) {
     when (category) {
-        DiaryCategory.Mood -> DiaryMoodChoices(shown[category], enabled) { name ->
+        DiaryCategory.Mood -> DiaryMoodChoices(shown[category], enabled, keepClearButton = quick) { name ->
             save(shown.withMood(name))
         }
         DiaryCategory.Symptoms -> SymptomSection(
