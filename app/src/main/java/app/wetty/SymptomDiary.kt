@@ -19,13 +19,12 @@ import androidx.compose.ui.unit.dp
 internal fun SymptomSection(
     marks: Map<DiarySymptom, SymptomMark>,
     enabled: Boolean,
-    alwaysExpanded: Boolean = false,
     onToggle: (DiarySymptom) -> Unit,
     onDetails: () -> Unit
 ) {
     var showAll by rememberSaveable { mutableStateOf(false) }
     val frequent = DiarySymptom.entries.take(4)
-    val visible = if (alwaysExpanded || showAll) DiarySymptom.entries else DiarySymptom.entries.filter {
+    val visible = if (showAll) DiarySymptom.entries else DiarySymptom.entries.filter {
         it in frequent || marks[it]?.isPresent == true
     }
     DiaryChoices(visible, enabled, { marks[it]?.isPresent == true }, { it.title }, onToggle)
@@ -35,7 +34,7 @@ internal fun SymptomSection(
         }
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (!alwaysExpanded) TextButton(
+        TextButton(
             onClick = { showAll = !showAll },
             modifier = Modifier.semantics { stateDescription = if (showAll) "Все симптомы" else "Частые и отмеченные симптомы" }
         ) { Label(if (showAll) "Свернуть" else "Ещё", 14, true, Berry) }

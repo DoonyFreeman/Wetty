@@ -1,6 +1,5 @@
 package app.wetty
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -13,7 +12,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
@@ -24,41 +22,38 @@ internal fun QuickIntimacy(original: DayEntry, day: DayEntry, enabled: Boolean, 
     val saved = original.recordedIntimacy
     val events = day.recordedIntimacy
     var index by rememberSaveable { mutableIntStateOf(0) }
-    Column(Modifier.fillMaxWidth().background(Color.White.copy(.88f), RoundedCornerShape(20.dp))
-        .padding(horizontal = 14.dp, vertical = 8.dp)) {
-        if (events.size < saved.size) {
-            Label("Запись ${index + 1} будет удалена", 16, true)
-            TextButton(enabled = enabled, onClick = { diary.changeQuick(original) }) {
-                Label("Вернуть запись", 15, true, Berry)
-            }
-            return@Column
+    if (events.size < saved.size) {
+        Label("Запись ${index + 1} будет удалена", 16, true)
+        TextButton(enabled = enabled, onClick = { diary.changeQuick(original) }) {
+            Label("Вернуть запись", 15, true, Berry)
         }
-        val adding = index == saved.size
-        if (saved.size > 1 || adding && saved.isNotEmpty()) {
-            DiaryChoices(saved.indices.toList(), enabled && day == original, { it == index }, {
-                "Запись ${it + 1}"
-            }) { index = it }
-            if (adding) Label("Новая запись", 16, true)
-        }
-        val event = events.getOrNull(index)
-        key(index) {
-            IntimacyFields(event, enabled, onChange = { diary.changeQuickEvent(index, it) },
-                onUnmark = if (adding || original.canToggleIntimacy) ({
-                    diary.changeQuickEvent(index, null)
-                }) else null)
-        }
-        if (!adding) {
-            FlowRow {
-                if (saved.size < MAX_INTIMACY_EVENTS_PER_DAY) {
-                    val canAdd = enabled && day == original
-                    TextButton(enabled = canAdd, onClick = { index = saved.size }) {
-                        Label("+ Ещё случай", 14, true, if (canAdd) Berry else Plum.copy(alpha = .5f))
-                    }
+        return
+    }
+    val adding = index == saved.size
+    if (saved.size > 1 || adding && saved.isNotEmpty()) {
+        DiaryChoices(saved.indices.toList(), enabled && day == original, { it == index }, {
+            "Запись ${it + 1}"
+        }) { index = it }
+        if (adding) Label("Новая запись", 16, true)
+    }
+    val event = events.getOrNull(index)
+    key(index) {
+        IntimacyFields(event, enabled, onChange = { diary.changeQuickEvent(index, it) },
+            onUnmark = if (adding || original.canToggleIntimacy) ({
+                diary.changeQuickEvent(index, null)
+            }) else null)
+    }
+    if (!adding) {
+        FlowRow {
+            if (saved.size < MAX_INTIMACY_EVENTS_PER_DAY) {
+                val canAdd = enabled && day == original
+                TextButton(enabled = canAdd, onClick = { index = saved.size }) {
+                    Label("+ Ещё случай", 14, true, if (canAdd) Berry else Plum.copy(alpha = .5f))
                 }
-                if (!original.canToggleIntimacy) {
-                    TextButton(enabled = enabled, onClick = { diary.changeQuickEvent(index, null) }) {
-                        Label("Удалить запись", 14, color = Berry)
-                    }
+            }
+            if (!original.canToggleIntimacy) {
+                TextButton(enabled = enabled, onClick = { diary.changeQuickEvent(index, null) }) {
+                    Label("Удалить запись", 14, color = Berry)
                 }
             }
         }
@@ -116,7 +111,7 @@ internal fun IntimacyFields(
 }
 
 @Composable
-private fun Disclosure(title: String, enabled: Boolean, expanded: Boolean, toggle: () -> Unit) {
+internal fun Disclosure(title: String, enabled: Boolean, expanded: Boolean, toggle: () -> Unit) {
     HorizontalDivider(color = Plum.copy(alpha = .10f))
     Row(Modifier.fillMaxWidth().toggleable(expanded, enabled, Role.Button) { toggle() }
         .semantics { stateDescription = if (expanded) "Раскрыто" else "Свёрнуто" }

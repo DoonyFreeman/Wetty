@@ -68,4 +68,48 @@ class QuickDraftTest {
         assertFalse(edited.hasLegacyIntimacy)
         assertEquals(original.intimacyEvents, edited.intimacyEvents.drop(1))
     }
+
+    @Test fun noQuickTileStartsADiaryDialog() {
+        val diary = DiaryViewModel()
+        for (category in DiaryCategory.entries) {
+            diary.beginQuick(date, category, DayEntry())
+            assertNull(diary.editor)
+            assertNull(diary.dischargeEditor)
+            assertNull(diary.measurementEditor)
+            assertNull(diary.symptomEditor)
+            diary.dismissEditors()
+        }
+    }
+
+    @Test fun measurementsCommitTogetherOrNotAtAll() {
+        val weight = MeasurementKind.Weight
+        val temp = MeasurementKind.BodyTemperature
+        val day = DayEntry().withMood("Грусть").withMeasurement(weight, Measurement.parse("55"))
+        val draft = DiaryViewModel.QuickDraft(date, DiaryCategory.Metrics, day,
+            text = "  пример  ", inputs = mapOf(weight to "", temp to "36,123"))
+        assertNull(draft.result())
+        val valid = draft.copy(inputs = draft.inputs + (temp to "36,7"))
+        val expected = day.withMeasurement(weight, null).withMeasurement(temp, Measurement.parse("36.7"))
+            .with(DiaryCategory.Metrics, listOf("пример"))
+        assertEquals(expected, valid.result())
+        assertEquals(expected, valid.result())
+    }
+
+    @Test fun textIsReplacedForNotesAndAppendedForMedicationOnlyOnSave() {
+        val note = DiaryCategory.Note
+        val meds = DiaryCategory.Medication
+        val day = DayEntry().with(note, listOf("Текст")).with(meds, listOf("А"))
+        val diary = DiaryViewModel()
+        diary.beginQuick(date, note, day)
+        assertEquals("Текст", diary.quickDraft?.text)
+        diary.updateQuick { it.copy(text = " ") }
+        assertEquals(day.with(note, emptyList()), diary.quickDraft?.result())
+        diary.dismissEditors()
+        diary.beginQuick(date, meds, day)
+        assertEquals(day, diary.quickDraft?.result())
+        diary.updateQuick { it.copy(text = " Б ") }
+        assertEquals(day.with(meds, listOf("А", "Б")), diary.quickDraft?.result())
+        assertNull(diary.pending)
+        assertNull(diary.quickDraft?.copy(entry = day.with(meds, List(24) { "А" }))?.result())
+    }
 }

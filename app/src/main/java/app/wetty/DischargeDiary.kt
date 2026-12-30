@@ -38,19 +38,7 @@ internal fun DischargeEditorDialog(
         title = { Label("Выделения", 22, true) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Label("Можно выбрать несколько признаков. Цвет и количество — по одному, если хочешь.", 15)
-                Box(Modifier.semantics { heading() }) { Label("Характер", 17, true) }
-                DiaryChoices(DischargeTexture.entries, true, { it in draft.textures }, { it.label }) {
-                    onChange(draft.toggle(it))
-                }
-                Box(Modifier.semantics { heading() }) { Label("Цвет", 17, true) }
-                DiaryChoices(DischargeColor.entries, true, { it == draft.color }, { it.label }) {
-                    onChange(draft.copy(color = it.takeUnless { option -> option == draft.color }))
-                }
-                Box(Modifier.semantics { heading() }) { Label("Количество", 17, true) }
-                DiaryChoices(DischargeAmount.entries, true, { it == draft.amount }, { it.label }) {
-                    onChange(draft.copy(amount = it.takeUnless { option -> option == draft.amount }))
-                }
+                DischargeFields(draft, true, onChange)
                 if (onRemove != null) {
                     TextButton(onClick = onRemove) { Label("Удалить отметку", 15, color = Berry) }
                 }
@@ -61,4 +49,21 @@ internal fun DischargeEditorDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Label("Отмена", 16) } }
     )
+}
+
+@Composable
+internal fun DischargeFields(draft: Discharge, enabled: Boolean, onChange: (Discharge) -> Unit) {
+    Label("Можно выбрать несколько признаков. Цвет и количество — по одному, если хочешь.", 15)
+    Box(Modifier.semantics { heading() }) { Label("Характер", 17, true) }
+    DiaryChoices(DischargeTexture.entries, enabled, { it in draft.textures }, { it.label }) {
+        onChange(draft.toggle(it))
+    }
+    Box(Modifier.semantics { heading() }) { Label("Цвет", 17, true) }
+    DiaryChoices(DischargeColor.entries, enabled, { it == draft.color }, { it.label }) {
+        onChange(draft.copy(color = it.takeUnless { option -> option == draft.color }))
+    }
+    Box(Modifier.semantics { heading() }) { Label("Количество", 17, true) }
+    DiaryChoices(DischargeAmount.entries, enabled, { it == draft.amount }, { it.label }) {
+        onChange(draft.copy(amount = it.takeUnless { option -> option == draft.amount }))
+    }
 }

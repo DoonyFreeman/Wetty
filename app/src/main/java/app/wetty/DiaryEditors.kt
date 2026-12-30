@@ -11,9 +11,7 @@ internal fun DiaryEditors(
     diary: DiaryViewModel,
     date: LocalDate,
     shown: DayEntry,
-    save: (DayEntry) -> Unit,
-    onCancelDirect: () -> Unit = {},
-    remove: (DayEntry) -> Unit = save
+    save: (DayEntry) -> Unit
 ) {
     val symptomEditor = diary.symptomEditor?.takeIf { it.date == date }
     if (symptomEditor != null) {
@@ -37,13 +35,13 @@ internal fun DiaryEditors(
         fun saveDischarge(record: Discharge) {
             diary.dischargeEditor = null
             val next = shown.copy(discharge = record)
-            if (record.isEmpty) remove(next) else save(next)
+            save(next)
         }
 
         DischargeEditorDialog(
             draft = dischargeEditor.draft,
             onChange = { diary.dischargeEditor = dischargeEditor.copy(draft = it) },
-            onDismiss = { diary.dischargeEditor = null; onCancelDirect() },
+            onDismiss = { diary.dischargeEditor = null },
             onSave = { saveDischarge(dischargeEditor.draft) },
             onRemove = if (shown.discharge.isEmpty) null else ({ saveDischarge(Discharge()) })
         )
@@ -55,7 +53,7 @@ internal fun DiaryEditors(
         fun saveMeasurement(value: Measurement?) {
             diary.measurementEditor = null
             val next = shown.withMeasurement(kind, value)
-            if (value == null) remove(next) else save(next)
+            save(next)
         }
 
         MeasurementEditorDialog(
@@ -72,12 +70,7 @@ internal fun DiaryEditors(
     if (editor != null) {
         val category = editor.category
         DiaryTextEditor(category, editor.text, onChange = { diary.editor = editor.copy(text = it) },
-            onClose = {
-                diary.editor = null
-                if (category == DiaryCategory.Note ||
-                    (category == DiaryCategory.Medication && shown[category].isEmpty())
-                ) onCancelDirect()
-            }) { value ->
+            onClose = { diary.editor = null }) { value ->
             diary.editor = null
             val values = if (category == DiaryCategory.Note) listOfNotNull(value.ifBlank { null })
             else shown[category] + value

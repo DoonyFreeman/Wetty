@@ -18,7 +18,30 @@ internal class DiaryViewModel : ViewModel() {
     data class Edit(val date: LocalDate, val entry: DayEntry)
 
     // Keep unsaved health data in memory across rotation, never in the saved-state bundle.
-    data class QuickDraft(val date: LocalDate, val category: DiaryCategory, val entry: DayEntry)
+    data class QuickDraft(
+        val date: LocalDate,
+        val category: DiaryCategory,
+        val entry: DayEntry,
+        val text: String = if (category == DiaryCategory.Note) entry[category].firstOrNull().orEmpty() else "",
+        val inputs: Map<MeasurementKind, String> = emptyMap(),
+        val symptom: DiarySymptom? = null
+    ) {
+        // Keep partial decimal input intact. An invalid field must block the whole save.
+        fun result(): DayEntry? {
+            if (category == DiaryCategory.Note) {
+                return entry.with(category, listOfNotNull(text.trim().ifEmpty { null }))
+            }
+            if (category != DiaryCategory.Metrics && category != DiaryCategory.Medication) return entry
+            var next = entry
+            for ((kind, input) in inputs) {
+                val value = if (input.isEmpty()) null else Measurement.parse(input) ?: return null
+                next = next.withMeasurement(kind, value)
+            }
+            if (text.isBlank()) return next
+            if (entry[category].size >= 24) return null
+            return next.with(category, entry[category] + text.trim())
+        }
+    }
 
     var quickDraft by mutableStateOf<QuickDraft?>(null)
         private set
@@ -26,17 +49,13 @@ internal class DiaryViewModel : ViewModel() {
     fun beginQuick(date: LocalDate, category: DiaryCategory, entry: DayEntry) {
         if (quickDraft != null || saving || pending != null) return
         quickDraft = QuickDraft(date, category, entry)
-        when (category) {
-            DiaryCategory.Discharge -> dischargeEditor = DischargeEditor(date, entry.discharge)
-            DiaryCategory.Note -> editor = Editor(date, category, entry[category].firstOrNull().orEmpty())
-            DiaryCategory.Medication -> if (entry[category].isEmpty()) editor = Editor(date, category, "")
-            else -> Unit
-        }
     }
 
-    fun changeQuick(entry: DayEntry) {
-        if (!saving && pending == null) quickDraft = quickDraft?.copy(entry = entry)
+    fun updateQuick(transform: (QuickDraft) -> QuickDraft) {
+        if (!saving && pending == null && written == null) quickDraft = quickDraft?.let(transform)
     }
+
+    fun changeQuick(entry: DayEntry) = updateQuick { it.copy(entry = entry) }
 
     fun changeQuickEvent(index: Int, event: IntimacyEvent?) {
         val draft = quickDraft?.takeIf { it.category == DiaryCategory.Intimacy } ?: return

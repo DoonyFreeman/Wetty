@@ -35,6 +35,13 @@ internal fun QuickFields(
     if (date > today) Label("Дата на телефоне изменилась. Этот день пока доступен только для просмотра.", 15)
     val original = read.data
     when {
+        pending != null && !diary.saving -> {
+            Label("Не удалось сохранить отметку", 16, true)
+            TextButton(enabled = enabled && date <= today, onClick = { diary.save(store, date, pending.entry) }) {
+                Label("Повторить", 15, true, Berry)
+            }
+            TextButton(onClick = { diary.cancelPending(); onClose() }) { Label("Отменить правку", 15) }
+        }
         read.failed || (draft == null && layout.failed) -> {
             Label("Не удалось открыть панель.", 16)
             TextButton(onClick = { read.retry(); layout.retry() }) { Label("Повторить", 15) }
@@ -48,38 +55,16 @@ internal fun QuickFields(
             }
         }
         else -> {
-            val shown = draft.entry
-            fun commit(next: DayEntry) {
-                if (!editable || diary.pending != null || diary.saving || diary.written != null) return
-                diary.changeQuick(next)
-                diary.save(store, date, next)
-            }
-            if (draft.category == DiaryCategory.Intimacy) {
-                QuickIntimacy(original, shown, editable, diary)
-            } else {
-                Column(Modifier.fillMaxWidth().background(Color.White.copy(.8f), RoundedCornerShape(20.dp))
-                    .padding(horizontal = 10.dp, vertical = 6.dp)) {
-                    DiaryFields(draft.category, shown, editable, diary, date, diary::changeQuick, quick = true)
-                }
+            val result = draft.result()
+            Column(Modifier.fillMaxWidth().background(Color.White.copy(.88f), RoundedCornerShape(20.dp))
+                .padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                QuickDiaryFields(original, draft, editable, diary)
             }
             Spacer(Modifier.height(10.dp))
             RoseButton(if (diary.saving) "Сохраняем…" else "Сохранить", Modifier.fillMaxWidth(),
-                enabled = editable && shown != original, onClick = { commit(shown) })
-            if (enabled && date <= today) {
-                DiaryEditors(diary, date, shown, ::commit, onCancelDirect = onClose, remove = diary::changeQuick)
-            }
+                enabled = editable && result != null && result != original, onClick = {
+                    if (result != null && diary.pending == null && diary.written == null) diary.save(store, date, result)
+                })
         }
-    }
-    if (pending != null && !diary.saving) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = {},
-            title = { Label("Не удалось сохранить отметку", 20, true) },
-            confirmButton = {
-                TextButton(enabled = date <= today, onClick = { diary.save(store, date, pending.entry) }) {
-                    Label("Повторить", 15, true, Berry)
-                }
-            },
-            dismissButton = { TextButton(onClick = { diary.cancelPending(); onClose() }) { Label("Отменить правку", 15) } }
-        )
     }
 }

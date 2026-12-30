@@ -16,15 +16,14 @@ internal fun DiaryFields(
     enabled: Boolean,
     diary: DiaryViewModel,
     date: LocalDate,
-    save: (DayEntry) -> Unit,
-    quick: Boolean = false
+    save: (DayEntry) -> Unit
 ) {
     when (category) {
-        DiaryCategory.Mood -> DiaryMoodChoices(shown[category], enabled, keepClearButton = quick) { name ->
+        DiaryCategory.Mood -> DiaryMoodChoices(shown[category], enabled) { name ->
             save(shown.withMood(name))
         }
         DiaryCategory.Symptoms -> SymptomSection(
-            shown.recordedSymptoms, enabled, alwaysExpanded = quick,
+            shown.recordedSymptoms, enabled,
             onToggle = { symptom ->
                 val current = shown.recordedSymptoms[symptom]
                 save(shown.withSymptom(symptom, if (current?.isPresent == true) null else SymptomMark.Present))
