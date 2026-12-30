@@ -11,7 +11,7 @@ import java.time.LocalDate
 
 internal class DiaryViewModel : ViewModel() {
     data class Editor(val date: LocalDate, val category: DiaryCategory, val text: String)
-    data class IntimacyEditor(val date: LocalDate, val index: Int, val event: IntimacyEvent)
+    data class IntimacyEditor(val date: LocalDate, val index: Int?, val event: IntimacyEvent)
     data class SymptomEditor(val date: LocalDate, val symptom: DiarySymptom? = null, val mark: SymptomMark? = null)
     data class DischargeEditor(val date: LocalDate, val draft: Discharge)
     data class MeasurementEditor(val date: LocalDate, val kind: MeasurementKind, val text: String)

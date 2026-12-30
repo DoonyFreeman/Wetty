@@ -25,10 +25,16 @@ internal fun IntimacySection(
     entry: DayEntry,
     enabled: Boolean,
     onMark: () -> Unit,
+    onAdd: () -> Unit,
     onEdit: (Int) -> Unit,
     onLibido: (Libido?) -> Unit
 ) {
     val events = entry.recordedIntimacy
+    if (entry.canToggleIntimacy) {
+        DiaryChoices(listOf(Unit), enabled, { entry.hasIntimacy },
+            { if (entry.hasIntimacy) "Снять отметку близости" else "Отметить близость" }
+        ) { onMark() }
+    }
     events.forEachIndexed { index, event ->
         Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
             val description = if (index == 0 && entry.hasLegacyIntimacy) "Отметка за день · Нет подробностей"
@@ -43,11 +49,11 @@ internal fun IntimacySection(
         }
         HorizontalDivider(color = Color.White)
     }
-    if (events.size < MAX_INTIMACY_EVENTS_PER_DAY) {
-        TextButton(enabled = enabled, onClick = onMark) {
-            Label("Отметить близость", 15, true, Berry)
+    if (events.isNotEmpty() && events.size < MAX_INTIMACY_EVENTS_PER_DAY) {
+        TextButton(enabled = enabled, onClick = onAdd) {
+            Label("Добавить ещё один случай", 15, true, Berry)
         }
-    } else {
+    } else if (events.size >= MAX_INTIMACY_EVENTS_PER_DAY) {
         Label("До $MAX_INTIMACY_EVENTS_PER_DAY записей на день", 14)
     }
     Column(Modifier.padding(top = 8.dp)) {
@@ -64,7 +70,7 @@ internal fun IntimacyEditorDialog(
     onChange: (IntimacyEvent) -> Unit,
     onDismiss: () -> Unit,
     onSave: () -> Unit,
-    onRemove: () -> Unit
+    onRemove: (() -> Unit)?
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -79,7 +85,7 @@ internal fun IntimacyEditorDialog(
                 DiaryChoices(Contraception.entries, true, { it in event.contraception }, { it.label }) {
                     onChange(event.toggle(it))
                 }
-                TextButton(onClick = onRemove) { Label("Удалить запись", 15, color = Berry) }
+                if (onRemove != null) TextButton(onClick = onRemove) { Label("Удалить запись", 15, color = Berry) }
             }
         },
         confirmButton = { TextButton(onClick = onSave) { Label("Сохранить", 16, true) } },

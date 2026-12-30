@@ -30,6 +30,15 @@ internal data class DayEntry(
     val hasIntimacy: Boolean
         get() = hasLegacyIntimacy || intimacyEvents.isNotEmpty()
 
+    val canToggleIntimacy: Boolean
+        get() = !hasLegacyIntimacy && (!hasIntimacy || intimacyEvents.singleOrNull() == IntimacyEvent())
+
+    fun toggleSimpleIntimacy(): DayEntry = when {
+        !canToggleIntimacy -> this
+        hasIntimacy -> copy(intimacyEvents = emptyList())
+        else -> copy(intimacyEvents = listOf(IntimacyEvent()))
+    }
+
     val recordedSymptoms: Map<DiarySymptom, SymptomMark>
         get() {
             val legacy = this[DiaryCategory.Symptoms]

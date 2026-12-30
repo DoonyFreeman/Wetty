@@ -38,12 +38,16 @@ internal fun DiaryEditors(
             onDismiss = { diary.intimacyEditor = null },
             onSave = {
                 diary.intimacyEditor = null
-                save(shown.editIntimacyEvent(intimacyEditor.index, intimacyEditor.event))
+                val index = intimacyEditor.index
+                if (index != null) save(shown.editIntimacyEvent(index, intimacyEditor.event))
+                else if (shown.recordedIntimacy.size < MAX_INTIMACY_EVENTS_PER_DAY) {
+                    save(shown.copy(intimacyEvents = shown.intimacyEvents + intimacyEditor.event))
+                }
             },
-            onRemove = {
+            onRemove = if (intimacyEditor.index == null) null else ({
                 diary.intimacyEditor = null
                 save(shown.editIntimacyEvent(intimacyEditor.index, null))
-            }
+            })
         )
     }
 

@@ -146,7 +146,8 @@ internal fun DiaryScreen(
                             )
                             DiaryCategory.Intimacy -> IntimacySection(
                                 shown, enabled,
-                                onMark = { save(shown.copy(intimacyEvents = shown.intimacyEvents + IntimacyEvent())) },
+                                onMark = { save(shown.toggleSimpleIntimacy()) },
+                                onAdd = { diary.intimacyEditor = DiaryViewModel.IntimacyEditor(date, null, IntimacyEvent()) },
                                 onEdit = { index ->
                                     val event = shown.recordedIntimacy[index]
                                     diary.intimacyEditor = DiaryViewModel.IntimacyEditor(date, index, event)
