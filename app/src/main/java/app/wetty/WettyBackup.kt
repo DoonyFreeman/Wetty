@@ -38,6 +38,7 @@ private const val dischargeVersion = 4
 private const val measurementVersion = 5
 private const val reminderVersion = 6
 private const val multiTextureVersion = 7
+private const val commentVersion = 8
 private const val saltLength = 16
 private const val nonceLength = 12
 private const val tagBits = 128
@@ -51,7 +52,7 @@ internal fun WettyBackup.encrypt(password: CharArray): ByteArray {
     try {
         val header = ByteArray(headerLength).also(SecureRandom()::nextBytes)
         magic.copyInto(header)
-        header[magic.size] = multiTextureVersion.toByte()
+        header[magic.size] = commentVersion.toByte()
         return header + backupCipher(Cipher.ENCRYPT_MODE, header, password).doFinal(plaintext)
     } finally {
         plaintext.fill(0)
@@ -71,7 +72,7 @@ internal fun readWettyBackup(input: InputStream, password: CharArray, today: Loc
     val file = input.readBounded()
     if (file.size <= magic.size || !file.copyOf(magic.size).contentEquals(magic)) throw BackupFormatException()
     val version = file[magic.size].toInt()
-    if (version !in legacyVersion..multiTextureVersion) throw BackupVersionException()
+    if (version !in legacyVersion..commentVersion) throw BackupVersionException()
     if (file.size < headerLength + tagBits / Byte.SIZE_BITS) throw BackupFormatException()
 
     val plaintext = try {
@@ -171,6 +172,7 @@ private fun WettyBackup.encode(): ByteArray {
                         writeUTF(event.condom.id)
                         writeCount(event.contraception.size, Contraception.entries.size)
                         event.contraception.forEach { writeUTF(it.id) }
+                        writeUTF(event.comment)
                     }
                     writeUTF(entry.libido?.id.orEmpty())
                     writeCount(entry.symptomMarks.size, DiarySymptom.entries.size)
@@ -258,7 +260,8 @@ private fun decodeBackup(bytes: ByteArray, today: LocalDate, version: Int): Wett
                             List(readCount(maxEvents)) {
                                 val condom = readText(32)
                                 val methods = List(readCount(Contraception.entries.size)) { readText(32) }
-                                IntimacyEvent.fromIds(condom, methods) ?: throw BackupFormatException()
+                                val comment = if (version >= commentVersion) readText(MAX_INTIMACY_COMMENT) else ""
+                                IntimacyEvent.fromIds(condom, methods, comment) ?: throw BackupFormatException()
                             }
                         } else emptyList()
                         val libido = if (version >= intimacyVersion) readText(32).takeIf { it.isNotEmpty() }?.let { id ->

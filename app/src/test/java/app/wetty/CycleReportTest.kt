@@ -60,7 +60,7 @@ class CycleReportTest {
         val diary = mapOf(
             today.minusDays(1) to DayEntry(libido = Libido.Low),
             today to DayEntry(
-                intimacyEvents = listOf(IntimacyEvent(CondomUse.NotUsed, setOf(Contraception.Pill))),
+                intimacyEvents = listOf(IntimacyEvent(CondomUse.NotUsed, setOf(Contraception.Pill), "Личный комментарий")),
                 libido = Libido.High
             )
         )

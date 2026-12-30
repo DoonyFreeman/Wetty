@@ -62,7 +62,8 @@ internal object DiaryCodec {
             json.put("intimacy_events", JSONArray().apply {
                 entry.intimacyEvents.forEach { event ->
                     put(JSONObject().put("condom", event.condom.id)
-                        .put("methods", JSONArray(event.contraception.map { it.id })))
+                        .put("methods", JSONArray(event.contraception.map { it.id }))
+                        .apply { if (event.comment.isNotEmpty()) put("comment", event.comment) })
                 }
             })
         }
@@ -123,7 +124,9 @@ internal object DiaryCodec {
             val event = events.getJSONObject(index)
             val methods = event.getJSONArray("methods")
             if (methods.length() > Contraception.entries.size) throw JSONException("Too many methods")
-            IntimacyEvent.fromIds(event.getString("condom"), List(methods.length()) { methods.getString(it) })
+            val comment = if (!event.has("comment")) "" else event.get("comment") as? String
+                ?: throw JSONException("Invalid comment")
+            IntimacyEvent.fromIds(event.getString("condom"), List(methods.length()) { methods.getString(it) }, comment)
                 ?: throw JSONException("Invalid intimacy event")
         }
     }

@@ -5,6 +5,23 @@ import org.junit.Test
 import java.io.IOException
 
 class DiaryCodecTest {
+    @Test fun invalidEventCommentsDoNotSilentlyDisappear() {
+        for (invalid in listOf("123", "null", "\"" + "a".repeat(MAX_INTIMACY_COMMENT + 1) + "\"")) {
+            assertThrows(IOException::class.java) {
+                DiaryCodec.decode("""{"intimacy_events":[{"condom":"unknown","methods":[],"comment":$invalid}]}""")
+            }
+        }
+    }
+
+    @Test fun eventCommentSurvivesEditingAnotherFieldAndStaysPrivate() {
+        val raw = """{"intimacy_events":[{"condom":"unknown","methods":[],"comment":"Тест 🌷"}]}"""
+        val day = DiaryCodec.decode(raw).withMood("Грусть")
+        assertFalse(day.canToggleIntimacy)
+        assertFalse(day.summaryBadges.joinToString().contains("Тест"))
+        val event = org.json.JSONObject(DiaryCodec.encode(day)).getJSONArray("intimacy_events").getJSONObject(0)
+        assertEquals("Тест 🌷", event.getString("comment"))
+    }
+
     @Test fun newSymptomsKeepSeverityAndLegacyValuesWhenMoodChanges() {
         val raw = """{"Mood":["Радость"],"Symptoms":["Сонливость","Старая отметка"],
             "symptom_marks":{"dryness":"moderate","dizziness":"absent"}}"""

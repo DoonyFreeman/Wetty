@@ -2,6 +2,8 @@ package app.wetty
 
 internal const val MAX_INTIMACY_EVENTS_PER_DAY = 24
 
+internal const val MAX_INTIMACY_COMMENT = 500
+
 internal enum class CondomUse(val id: String, val label: String) {
     Unknown("unknown", "Не указано"),
     Used("used", "С презервативом"),
@@ -31,7 +33,8 @@ internal enum class Libido(val id: String, val label: String) {
 
 internal data class IntimacyEvent(
     val condom: CondomUse = CondomUse.Unknown,
-    val contraception: Set<Contraception> = emptySet()
+    val contraception: Set<Contraception> = emptySet(),
+    val comment: String = ""
 ) {
     fun toggle(method: Contraception): IntimacyEvent = copy(contraception = when {
         method in contraception -> contraception - method
@@ -40,13 +43,14 @@ internal data class IntimacyEvent(
     })
 
     companion object {
-        fun fromIds(condomId: String, methodIds: List<String>): IntimacyEvent? {
+        fun fromIds(condomId: String, methodIds: List<String>, comment: String = ""): IntimacyEvent? {
             val condom = CondomUse.entries.firstOrNull { it.id == condomId } ?: return null
             val methods = methodIds.map { id ->
                 Contraception.entries.firstOrNull { it.id == id } ?: return null
             }.toSet()
             if (methods.size != methodIds.size || Contraception.None in methods && methods.size > 1) return null
-            return IntimacyEvent(condom, methods)
+            if (comment.length > MAX_INTIMACY_COMMENT) return null
+            return IntimacyEvent(condom, methods, comment)
         }
     }
 }
