@@ -38,6 +38,8 @@ class MainActivity : ComponentActivity() {
     internal val cycleReport by viewModels<CycleReportViewModel>()
     internal val floImport by viewModels<FloImportViewModel>()
     internal val diary by viewModels<DiaryViewModel>()
+    internal val appLock by viewModels<AppLockViewModel>()
+    private lateinit var appLockHost: AppLockHost
     internal var openReminderDiary by mutableStateOf(false)
         private set
 
@@ -71,11 +73,53 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        appLockHost = AppLockHost(this, appLock)
         readReminder(intent)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(false)
         val store = (application as WettyApplication).profileStore
-        setContent { WettyApp(store, this, draft, transfer) }
+        setContent {
+            // A new Compose dialog must never appear above the lock window on recreation.
+            val content = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+            if (!appLock.state.locked) {
+                content.SaveableStateProvider("unlocked") { WettyApp(store, this, draft, transfer) }
+            }
+        }
     }
+
+    override fun onStart() {
+        super.onStart()
+        appLockHost.started()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        appLockHost.resumed()
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (!appLock.grace && appLock.state.pending == null) appLockHost.stopped(false)
+    }
+
+    override fun onPause() {
+        appLockHost.paused()
+        super.onPause()
+    }
+
+    override fun onStop() {
+        appLockHost.stopped(isChangingConfigurations)
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        appLockHost.destroyed()
+        super.onDestroy()
+    }
+
+    internal fun changeAppLock(enabled: Boolean) = appLockHost.changeProtection(enabled)
+    internal fun appLockDeviceSecure() = appLockHost.deviceSecure
+    internal fun appLockSecuritySettings() = appLockHost.securitySettings()
+    internal fun clearAppLock() = appLockHost.profileDeleted()
 }
 
 private val onboardingButton = Modifier.fillMaxWidth().padding(horizontal = 26.dp)
@@ -85,7 +129,7 @@ internal val fullDate = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.forLan
 private fun WettyApp(store: ProfileStore, activity: MainActivity, draft: OnboardingViewModel, transfer: TransferViewModel) {
     var profile by remember { mutableStateOf<Profile?>(null) }
     val palette = profile?.preferences?.palette ?: WettyPalette.Rose
-    val showPreview = profile?.preferences?.hideRecentPreview == false
+    val showPreview = profile?.preferences?.hideRecentPreview == false && !activity.appLock.state.enabled
     LaunchedEffect(activity, showPreview) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             activity.setRecentsScreenshotEnabled(showPreview)
@@ -172,7 +216,10 @@ private fun Setup(
                 if (previous != null && previous?.periods != profile?.periods) syncReminders(reset = true)
                 previous = profile
                 if (profile != null) draft.reset() else lifecycle.diary.clear()
-                if (profile == null) lifecycle.updates.reset()
+                if (profile == null) {
+                    lifecycle.updates.reset()
+                    lifecycle.clearAppLock()
+                }
                 onProfileChange(profile)
                 loaded = true
             }

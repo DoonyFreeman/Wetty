@@ -145,6 +145,7 @@ internal fun SettingsScreen(
                     }
                 }
                 SettingsPage.Privacy -> {
+                    AppLockSettings(enabled)
                     SettingsCard {
                         EditorialText("Данные хранятся на этом телефоне", 18, bold = true)
                         EditorialText("Обычные скриншоты доступны. Скрытие превью отдельно управляет видом Wetty в списке недавних приложений.", 15)
