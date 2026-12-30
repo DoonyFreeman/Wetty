@@ -61,7 +61,7 @@ internal fun SettingsGroups(
         SettingsDivider()
         SettingsRow(SettingsPage.Notifications, enabled, open) {
             val label = when {
-                !profile.preferences.diaryReminder -> "Выкл."
+                !profile.preferences.hasReminders -> "Выкл."
                 !notificationsAllowed -> "Пауза"
                 else -> "Вкл."
             }

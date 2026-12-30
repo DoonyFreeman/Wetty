@@ -42,6 +42,8 @@ internal fun Today(
     saving: Boolean,
     onSelectDate: (LocalDate) -> Unit,
     onOpenCalendar: (LocalDate) -> Unit,
+    onChooseEnd: (LocalDate, LocalDate?) -> Unit,
+    onDeferEnd: (LocalDate, LocalDate) -> Unit,
     onMark: (LocalDate) -> Unit,
     onOpenDiary: (LocalDate) -> Unit,
     onSettings: () -> Unit
@@ -134,6 +136,10 @@ internal fun Today(
                     status?.let { Label(it, 15, color = Berry) }
                 }
             }
+        }
+        if (selected == today && lastStart != null && profile.shouldAskForEnd(today)) {
+            EndCheckCard(lastStart, today, enabled = !saving,
+                choose = { onChooseEnd(lastStart, it) }, defer = { onDeferEnd(lastStart, it) })
         }
         RoseButton(
             if (recordedPeriod != null) "Изменить даты месячных" else "Отметить месячные",

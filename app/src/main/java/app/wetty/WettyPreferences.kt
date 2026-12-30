@@ -2,6 +2,7 @@ package app.wetty
 
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import java.time.LocalDate
 
 enum class WettyPalette(
     internal val title: String,
@@ -29,7 +30,10 @@ data class WettyPreferences(
     val hideRecentPreview: Boolean = false,
     val diaryReminder: Boolean = false,
     val reminderMinute: Int = DEFAULT_REMINDER_MINUTE,
-    val calendarForecast: Boolean = false
+    val calendarForecast: Boolean = false,
+    val cycleReminders: Set<CycleReminder> = emptySet(),
+    val endCheckStart: LocalDate? = null,
+    val endCheckAfter: LocalDate? = null
 )
 
 internal val LocalWettyPalette = staticCompositionLocalOf { WettyPalette.Rose }

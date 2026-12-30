@@ -24,13 +24,15 @@ internal fun PeriodEditor(
     periods: List<Period>,
     today: LocalDate,
     saving: Boolean,
+    chooseEnd: Boolean,
+    suggestedEnd: LocalDate?,
     onClose: () -> Unit,
     onSave: (Period?, Period?, () -> Unit, () -> Unit) -> Unit
 ) {
     val original = remember { periods.firstOrNull { !addingNew && it.start == date } }
     var startDay by rememberSaveable { mutableLongStateOf(date.toEpochDay()) }
-    var endDay by rememberSaveable { mutableStateOf(original?.end?.toEpochDay()) }
-    var choosingEnd by rememberSaveable { mutableStateOf(false) }
+    var endDay by rememberSaveable { mutableStateOf((original?.end ?: suggestedEnd)?.toEpochDay()) }
+    var choosingEnd by rememberSaveable { mutableStateOf(chooseEnd) }
     var delete by rememberSaveable { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     val start = LocalDate.ofEpochDay(startDay)

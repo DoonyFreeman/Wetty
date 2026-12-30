@@ -28,6 +28,7 @@ internal fun MainScreen(
     onReport: (AnalyticsRange) -> Unit,
     onImportFlo: () -> Unit,
     modalOpen: Boolean,
+    openCycle: CycleReminder?,
     openReminderDiary: Boolean,
     onReminderOpened: () -> Unit
 ) {
@@ -43,7 +44,8 @@ internal fun MainScreen(
     var editor by rememberSaveable { mutableStateOf<PeriodRoute?>(null) }
     var settings by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { updates.check() }
-    if (settings == null && diaryDate == null && !modalOpen && !adding && editor == null && !openReminderDiary) {
+    var notice by rememberSaveable { mutableStateOf<CycleReminder?>(null) }
+    if (notice == null && openCycle == null && settings == null && diaryDate == null && !modalOpen && !adding && editor == null && !openReminderDiary) {
         UpdatePrompt(updates)
     }
     val selected = dates.selected(today)
@@ -79,14 +81,18 @@ internal fun MainScreen(
         tab = MainTab.Calendar
     }
 
-    LaunchedEffect(openReminderDiary, saving, diaryLocked, diaryDate, editor) {
-        if (!openReminderDiary || saving || diaryLocked || diaryDate != null || editor != null) {
+    LaunchedEffect(openReminderDiary, openCycle, saving, diaryLocked, diaryDate, editor) {
+        if ((!openReminderDiary && openCycle == null) || saving || diaryLocked || diaryDate != null || editor != null) {
             return@LaunchedEffect
         }
         settings = null
         tab = MainTab.Today
         selectDate(today)
-        openDiary(category = null, date = today)
+        adding = false
+        if (openReminderDiary) openDiary(category = null, date = today)
+        else if (openCycle in profile.preferences.cycleReminders && cycleReminderDates(profile)[openCycle] == today) {
+            notice = openCycle
+        }
         onReminderOpened()
     }
 
@@ -155,6 +161,12 @@ internal fun MainScreen(
                                 store, diary, profile, today, selected, forecast, saving || adding || diaryLocked,
                                 onSelectDate = ::selectDate,
                                 onOpenCalendar = ::openCalendar,
+                                onChooseEnd = { start, end ->
+                                    editor = PeriodRoute(start, adding = false, chooseEnd = true, suggestedEnd = end)
+                                },
+                                onDeferEnd = { start, after ->
+                                    onPreferences(profile.preferences.copy(endCheckStart = start, endCheckAfter = after))
+                                },
                                 onMark = ::editPeriod, onOpenDiary = { openDiary(null, it) }, onSettings = { settings = SettingsPage.Groups }
                             )
                             MainTab.Calendar -> CalendarScreen(
@@ -200,10 +212,21 @@ internal fun MainScreen(
         )
     }
 
+    notice?.let { kind ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { notice = null },
+            title = { Label("Напоминание Ветти", 20, true) },
+            text = { EditorialText(kind.message, 16) },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = { notice = null }) { Label("Понятно", 16, true, Berry) }
+            }
+        )
+    }
     editor?.let { route ->
         key(route) {
             PeriodEditor(
                 route.date, route.adding, profile.periods, today, saving,
+                chooseEnd = route.chooseEnd, suggestedEnd = route.suggestedEnd,
                 onClose = { editor = null },
                 onSave = onPeriodChange
             )

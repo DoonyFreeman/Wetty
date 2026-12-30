@@ -36,6 +36,7 @@ private const val intimacyVersion = 2
 private const val symptomVersion = 3
 private const val dischargeVersion = 4
 private const val measurementVersion = 5
+private const val reminderVersion = 6
 private const val saltLength = 16
 private const val nonceLength = 12
 private const val tagBits = 128
@@ -49,7 +50,7 @@ internal fun WettyBackup.encrypt(password: CharArray): ByteArray {
     try {
         val header = ByteArray(headerLength).also(SecureRandom()::nextBytes)
         magic.copyInto(header)
-        header[magic.size] = measurementVersion.toByte()
+        header[magic.size] = reminderVersion.toByte()
         return header + backupCipher(Cipher.ENCRYPT_MODE, header, password).doFinal(plaintext)
     } finally {
         plaintext.fill(0)
@@ -69,7 +70,7 @@ internal fun readWettyBackup(input: InputStream, password: CharArray, today: Loc
     val file = input.readBounded()
     if (file.size <= magic.size || !file.copyOf(magic.size).contentEquals(magic)) throw BackupFormatException()
     val version = file[magic.size].toInt()
-    if (version !in legacyVersion..measurementVersion) throw BackupVersionException()
+    if (version !in legacyVersion..reminderVersion) throw BackupVersionException()
     if (file.size < headerLength + tagBits / Byte.SIZE_BITS) throw BackupFormatException()
 
     val plaintext = try {
@@ -143,6 +144,12 @@ private fun WettyBackup.encode(): ByteArray {
                 writeBoolean(settings.diaryReminder)
                 writeInt(settings.reminderMinute)
                 writeBoolean(settings.calendarForecast)
+                writeCount(settings.cycleReminders.size, CycleReminder.entries.size)
+                settings.cycleReminders.forEach { writeUTF(it.id) }
+                writeBoolean(settings.endCheckStart != null)
+                settings.endCheckStart?.let { writeLong(it.toEpochDay()) }
+                writeBoolean(settings.endCheckAfter != null)
+                settings.endCheckAfter?.let { writeLong(it.toEpochDay()) }
                 writeCount(profile.periods.size, maxDates)
                 for (period in profile.periods) {
                     writeLong(period.start.toEpochDay())
@@ -206,8 +213,20 @@ private fun decodeBackup(bytes: ByteArray, today: LocalDate, version: Int): Wett
                     hideRecentPreview = readFlag(),
                     diaryReminder = readFlag(),
                     reminderMinute = readInt().also { if (it !in 0 until 24 * 60) throw BackupFormatException() },
-                    calendarForecast = readFlag()
+                    calendarForecast = readFlag(),
+                    cycleReminders = if (version >= reminderVersion) buildSet {
+                        repeat(readCount(CycleReminder.entries.size)) {
+                            val id = readText(32)
+                            val reminder = CycleReminder.entries.firstOrNull { it.id == id } ?: throw BackupFormatException()
+                            if (!add(reminder)) throw BackupFormatException()
+                        }
+                    } else emptySet(),
+                    endCheckStart = if (version >= reminderVersion && readFlag()) readDate(today) else null,
+                    endCheckAfter = if (version >= reminderVersion && readFlag()) readDate(today.plusYears(1)) else null
                 )
+                if ((preferences.endCheckStart == null) != (preferences.endCheckAfter == null) ||
+                    preferences.endCheckStart != null && preferences.endCheckAfter!! < preferences.endCheckStart
+                ) throw BackupFormatException()
                 val periods = List(readCount(maxDates)) {
                     val start = readDate(today)
                     val end = if (readFlag()) readDate(today) else null

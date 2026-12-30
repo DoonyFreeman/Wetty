@@ -41,6 +41,9 @@ class ProfileStore internal constructor(private val app: Application) {
     private val diaryReminder = booleanPreferencesKey("diary_reminder")
     private val reminderMinute = intPreferencesKey("reminder_minute")
     private val lastReminderDay = longPreferencesKey("last_reminder_day")
+    private val cycleReminders = stringSetPreferencesKey("cycle_reminders")
+    private val endCheckStart = longPreferencesKey("end_check_start")
+    private val endCheckAfter = longPreferencesKey("end_check_after")
 
     val profile = store.data.map { it.readProfile() }
 
@@ -61,7 +64,10 @@ class ProfileStore internal constructor(private val app: Application) {
                 hideRecentPreview = this[hideRecentPreview] ?: false,
                 diaryReminder = this[diaryReminder] ?: false,
                 reminderMinute = readReminderMinute(),
-                calendarForecast = this[calendarForecast] ?: false
+                calendarForecast = this[calendarForecast] ?: false,
+                cycleReminders = CycleReminder.entries.filterTo(mutableSetOf()) { it.id in this[cycleReminders].orEmpty() },
+                endCheckStart = this[endCheckStart]?.let(LocalDate::ofEpochDay),
+                endCheckAfter = this[endCheckAfter]?.let(LocalDate::ofEpochDay)
             )
         )
     }
@@ -86,6 +92,13 @@ class ProfileStore internal constructor(private val app: Application) {
         this[calendarForecast] = profile.preferences.calendarForecast
         this[diaryReminder] = profile.preferences.diaryReminder
         this[reminderMinute] = profile.preferences.reminderMinute
+        this[cycleReminders] = profile.preferences.cycleReminders.mapTo(mutableSetOf()) { it.id }
+        remove(endCheckStart)
+        remove(endCheckAfter)
+        if (profile.preferences.endCheckStart == profile.lastStart && profile.periods.lastOrNull()?.end == null) {
+            profile.preferences.endCheckStart?.let { this[endCheckStart] = it.toEpochDay() }
+            profile.preferences.endCheckAfter?.let { this[endCheckAfter] = it.toEpochDay() }
+        }
         writePeriods(profile.periods)
     }
 
@@ -156,7 +169,12 @@ class ProfileStore internal constructor(private val app: Application) {
             current = export.preview(profile.periods, LocalDate.now())
             if (current == approved && current.additions.isNotEmpty()) {
                 prefs.remove(start)
-                prefs.writePeriods(profile.periods + current.additions)
+                val updated = (profile.periods + current.additions).sortedBy { it.start }
+                prefs.writePeriods(updated)
+                if (updated.lastOrNull()?.start != profile.lastStart || updated.lastOrNull()?.end != null) {
+                    prefs.remove(endCheckStart)
+                    prefs.remove(endCheckAfter)
+                }
             }
         }
         return current
@@ -193,6 +211,25 @@ class ProfileStore internal constructor(private val app: Application) {
 
     internal suspend fun activeReminderMinute(): Int? = store.data.first().let { prefs ->
         prefs.readReminderMinute().takeIf { prefs[complete] != null && prefs[diaryReminder] == true }
+    }
+
+    internal suspend fun reminderProfile(): Profile? = store.data.first().readProfile()
+
+    internal suspend fun claimCycleReminder(
+        kind: CycleReminder, due: java.time.ZonedDateTime, now: java.time.ZonedDateTime
+    ): Boolean {
+        var claimed = false
+        store.edit { prefs ->
+            val profile = prefs.readProfile() ?: return@edit
+            if (!isCycleReminderDue(profile, kind, due, now)) return@edit
+            val key = stringPreferencesKey("last_reminder_" + kind.id)
+            val claim = cycleReminderKey(profile, kind)
+            if (prefs[key] != claim) {
+                prefs[key] = claim
+                claimed = true
+            }
+        }
+        return claimed
     }
 
     internal suspend fun claimDiaryReminder(date: LocalDate, minute: Int): Boolean {

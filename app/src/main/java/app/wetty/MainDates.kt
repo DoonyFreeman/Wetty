@@ -17,4 +17,4 @@ internal data class MainDates(
         if (date > today) copy(calendarPreview = date) else select(date, today)
 }
 
-internal data class PeriodRoute(val date: LocalDate, val adding: Boolean) : Serializable
+internal data class PeriodRoute(val date: LocalDate, val adding: Boolean, val chooseEnd: Boolean = false, val suggestedEnd: LocalDate? = null) : Serializable

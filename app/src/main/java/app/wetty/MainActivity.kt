@@ -41,8 +41,18 @@ class MainActivity : ComponentActivity() {
     internal var openReminderDiary by mutableStateOf(false)
         private set
 
+    internal var openCycle by mutableStateOf<CycleReminder?>(null)
+        private set
+
     private fun readReminder(intent: Intent) {
+        if (intent.action == DiaryReminder.OPEN_CYCLE) {
+            val kind = intent.getStringExtra(DiaryReminder.EXTRA_KIND)
+            openCycle = CycleReminder.entries.firstOrNull { it.id == kind }
+            openReminderDiary = false
+            intent.action = Intent.ACTION_MAIN
+        }
         if (intent.action == DiaryReminder.OPEN_DIARY) {
+            openCycle = null
             openReminderDiary = true
             intent.action = Intent.ACTION_MAIN
         }
@@ -54,6 +64,7 @@ class MainActivity : ComponentActivity() {
     }
 
     internal fun reminderOpened() {
+        openCycle = null
         openReminderDiary = false
     }
 
@@ -155,7 +166,11 @@ private fun Setup(
     LaunchedEffect(retry) {
         error = false
         try {
+            var previous: Profile? = null
             store.profile.distinctUntilChanged().collect { profile ->
+                // Imports and restores can change the schedule outside the screen's save action.
+                if (previous != null && previous?.periods != profile?.periods) syncReminders(reset = true)
+                previous = profile
                 if (profile != null) draft.reset() else lifecycle.diary.clear()
                 if (profile == null) lifecycle.updates.reset()
                 onProfileChange(profile)
@@ -174,9 +189,9 @@ private fun Setup(
             try {
                 withContext(NonCancellable) {
                     val profile = store.update(transform)
-                    if (saved?.preferences?.diaryReminder != profile?.preferences?.diaryReminder ||
-                        saved?.preferences?.reminderMinute != profile?.preferences?.reminderMinute
-                    ) syncReminders(reset = true)
+                    if (saved?.preferences != profile?.preferences || saved?.periods != profile?.periods) {
+                        syncReminders(reset = true)
+                    }
                 }
                 onSuccess()
             } catch (_: IOException) {
@@ -294,6 +309,7 @@ private fun Setup(
                         }
                     },
                     modalOpen = modalOpen,
+                    openCycle = lifecycle.openCycle?.takeIf { acceptsPrimaryAction() && !modalOpen },
                     openReminderDiary = lifecycle.openReminderDiary && acceptsPrimaryAction() && !modalOpen,
                     onReminderOpened = lifecycle::reminderOpened
                 )

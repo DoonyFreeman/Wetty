@@ -45,33 +45,61 @@ internal fun NotificationSettings(
     var denied by rememberSaveable { mutableStateOf(false) }
     var editingTime by rememberSaveable { mutableStateOf(false) }
     var grantedNow by remember { mutableStateOf(false) }
+    var pendingKind by rememberSaveable { mutableStateOf<String?>(null) }
+    fun toggle(kind: String, on: Boolean) {
+        val next = if (kind == "diary") current.copy(diaryReminder = on) else {
+            val reminder = CycleReminder.entries.first { it.id == kind }
+            current.copy(cycleReminders = if (on) current.cycleReminders + reminder else current.cycleReminders - reminder)
+        }
+        update(next)
+    }
     val requestPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         denied = !granted
         grantedNow = granted
-        if (granted) update(current.copy(diaryReminder = true))
+        if (granted) pendingKind?.let { toggle(it, true) }
+        pendingKind = null
     }
     val allowed = notificationsAllowed || grantedNow && DiaryReminder.canNotify(context)
-    val blocked = !allowed && (denied || preferences.diaryReminder)
+    val blocked = !allowed && (denied || preferences.hasReminders)
     fun systemSettings() {
         context.startActivity(
             Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
         )
     }
 
-    SettingsCard {
-        SettingsToggle("Напоминание о дневнике", preferences.diaryReminder, enabled) { turnOn ->
-            when {
-                !turnOn || allowed -> setPreferences(preferences.copy(diaryReminder = turnOn))
-                blocked -> systemSettings()
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                    context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED ->
-                    requestPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                else -> {
-                    setPreferences(preferences.copy(diaryReminder = true))
-                    systemSettings()
-                }
+    fun requestToggle(kind: String, turnOn: Boolean) {
+        when {
+            !turnOn || allowed -> toggle(kind, turnOn)
+            blocked -> systemSettings()
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED -> {
+                pendingKind = kind
+                requestPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+            else -> {
+                toggle(kind, true)
+                systemSettings()
             }
         }
+    }
+
+    SettingsCard {
+        SettingsToggle("Напоминание о дневнике", preferences.diaryReminder, enabled) {
+            requestToggle("diary", it)
+        }
+        EditorialText("Раз в день. Если в дневнике уже есть отметки, Ветти пропустит напоминание.", 15)
+    }
+    SettingsCard {
+        EditorialText("События цикла", 19, bold = true)
+        CycleReminder.entries.forEach { reminder ->
+            SettingsToggle(reminder.title, reminder in preferences.cycleReminders, enabled) {
+                requestToggle(reminder.id, it)
+            }
+        }
+        EditorialText("Даты приблизительные и совпадают с календарём. Для ожидаемого начала и фертильного окна нужен включённый прогноз и достаточная история. Уточнение окончания доступно и без прогноза.", 15)
+    }
+    SettingsCard {
+        EditorialText("Время напоминаний", 19, bold = true)
         val hour = preferences.reminderMinute / 60
         val minute = preferences.reminderMinute % 60
         if (editingTime) {
@@ -90,7 +118,6 @@ internal fun NotificationSettings(
         TextButton(enabled = enabled, onClick = { editingTime = true }) {
             Label(String.format(Locale.ROOT, "Время · %02d:%02d", hour, minute), 16, true, Berry)
         }
-        EditorialText("Раз в день. Если в дневнике уже есть отметки, Ветти пропустит напоминание.", 15)
         EditorialText("Android может доставить его позже выбранного времени.", 15)
         if (blocked) {
             EditorialText("Android сейчас блокирует уведомления Wetty.", 15, bold = true)
@@ -100,5 +127,6 @@ internal fun NotificationSettings(
     SettingsCard {
         EditorialText("Текст уведомления", 17, bold = true)
         EditorialText("Время твоего напоминания", 16)
+        EditorialText("Название события, даты и записи видны только после открытия Wetty. Пропущенные события прошлых дней не дублируются.", 15)
     }
 }

@@ -134,7 +134,7 @@ internal class TransferViewModel : ViewModel() {
             } catch (_: SecurityException) {
                 // System permission on this device is managed separately.
             }
-            val needsPermission = preview.backup.profile.preferences.diaryReminder &&
+            val needsPermission = preview.backup.profile.preferences.hasReminders &&
                 !DiaryReminder.canNotify(context)
             TransferStep.Options(
                 if (needsPermission) "Данные восстановлены. Чтобы получать напоминания, разреши уведомления в настройках Android."
