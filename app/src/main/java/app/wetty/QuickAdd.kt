@@ -11,6 +11,9 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,6 +26,8 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -37,9 +42,6 @@ internal fun BoxScope.QuickAddHost(
     store: ProfileStore,
     diary: DiaryViewModel,
     enabled: Boolean,
-    category: DiaryCategory?,
-    onCategory: (DiaryCategory?) -> Unit,
-    periodRecorded: Boolean,
     backgroundBlocked: Boolean,
     onClose: () -> Unit,
     onMark: () -> Unit,
@@ -72,9 +74,18 @@ internal fun BoxScope.QuickAddHost(
         exit = fadeOut(tween(125, delayMillis = 115)) +
             slideOutVertically(tween(240, easing = FastOutSlowInEasing)) { it / 11 }
     ) {
+        // Keep the outgoing content stable while the panel and Wetty retreat.
+        var outgoing by remember { mutableStateOf<DiaryViewModel.QuickDraft?>(null) }
+        val draft = if (adding) diary.quickDraft?.takeIf { it.date == selected } else outgoing
+        SideEffect { outgoing = draft }
+        val category = draft?.category
         val scroll = key(category) { rememberScrollState() }
+        val threshold = with(LocalDensity.current) { 64.dp.toPx() }
+        var pull by remember(category) { mutableFloatStateOf(0f) }
+        LaunchedEffect(adding) { if (adding) pull = 0f }
+        val drag = rememberDraggableState { delta -> pull = (pull + delta).coerceAtLeast(0f) }
         Column(
-            Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(horizontal = 12.dp)
+            Modifier.graphicsLayer { translationY = pull }.widthIn(max = 480.dp).fillMaxWidth().padding(horizontal = 12.dp)
                 .verticalScroll(scroll).padding(bottom = 9.dp)
         ) {
             val shape = RoundedCornerShape(34.dp)
@@ -110,20 +121,30 @@ internal fun BoxScope.QuickAddHost(
                         .padding(3.dp).border(.75.dp, Color.White.copy(alpha = .82f), RoundedCornerShape(31.dp))
                         .padding(horizontal = 12.dp, vertical = 13.dp)
                 ) {
-                    Column(Modifier.fillMaxWidth(.71f).padding(start = 8.dp, bottom = 10.dp)) {
-                        Text(
-                            category?.title ?: "Быстрые отметки", Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite }, color = Plum,
-                            fontFamily = Nunito, fontWeight = FontWeight.Black,
-                            fontSize = 21.sp, lineHeight = 25.sp
-                        )
-                        Text(
-                            selected.format(fullDate), color = Plum, fontFamily = Nunito,
-                            fontWeight = FontWeight.Bold, fontSize = 13.sp, lineHeight = 17.sp
-                        )
+                    Column(Modifier.fillMaxWidth().draggable(
+                        state = drag, orientation = Orientation.Vertical,
+                        enabled = adding && !diary.saving && diary.pending == null,
+                        onDragStopped = {
+                            if (pull >= threshold) onClose() else pull = 0f
+                        }
+                    )) {
+                        Box(Modifier.align(Alignment.CenterHorizontally).width(38.dp).height(4.dp)
+                            .background(Plum.copy(.22f), Capsule))
+                        Column(Modifier.fillMaxWidth(.71f).padding(start = 8.dp, top = 5.dp, bottom = 10.dp)) {
+                            Text(
+                                category?.title ?: "Быстрые отметки", Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite }, color = Plum,
+                                fontFamily = Nunito, fontWeight = FontWeight.Black,
+                                fontSize = 21.sp, lineHeight = 25.sp
+                            )
+                            Text(
+                                selected.format(fullDate), color = Plum, fontFamily = Nunito,
+                                fontWeight = FontWeight.Bold, fontSize = 13.sp, lineHeight = 17.sp
+                            )
+                        }
                     }
                     key(selected) {
                         QuickFields(store, diary, selected, today, enabled && adding,
-                            category, onCategory, periodRecorded, onMark, onClose)
+                            draft, onMark, onClose)
                     }
                 }
                 if (showPeek) WettyLayer(layers.getOrNull(1), R.drawable.wetty_peek_in_static_front, peek)

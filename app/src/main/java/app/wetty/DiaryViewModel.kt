@@ -17,6 +17,27 @@ internal class DiaryViewModel : ViewModel() {
     data class MeasurementEditor(val date: LocalDate, val kind: MeasurementKind, val text: String)
     data class Edit(val date: LocalDate, val entry: DayEntry)
 
+    // Keep unsaved health data in memory across rotation, never in the saved-state bundle.
+    data class QuickDraft(val date: LocalDate, val category: DiaryCategory, val entry: DayEntry)
+
+    var quickDraft by mutableStateOf<QuickDraft?>(null)
+        private set
+
+    fun beginQuick(date: LocalDate, category: DiaryCategory, entry: DayEntry) {
+        if (quickDraft != null || saving || pending != null) return
+        quickDraft = QuickDraft(date, category, entry)
+        when (category) {
+            DiaryCategory.Discharge -> dischargeEditor = DischargeEditor(date, entry.discharge)
+            DiaryCategory.Note -> editor = Editor(date, category, entry[category].firstOrNull().orEmpty())
+            DiaryCategory.Medication -> if (entry[category].isEmpty()) editor = Editor(date, category, "")
+            else -> Unit
+        }
+    }
+
+    fun changeQuick(entry: DayEntry) {
+        if (!saving && pending == null) quickDraft = quickDraft?.copy(entry = entry)
+    }
+
     var editor by mutableStateOf<Editor?>(null)
     var intimacyEditor by mutableStateOf<IntimacyEditor?>(null)
     var symptomEditor by mutableStateOf<SymptomEditor?>(null)
@@ -40,6 +61,7 @@ internal class DiaryViewModel : ViewModel() {
     }
 
     fun dismissEditors() {
+        quickDraft = null
         editor = null
         intimacyEditor = null
         symptomEditor = null
