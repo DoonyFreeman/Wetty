@@ -36,6 +36,7 @@ internal fun MainScreen(
     val tabState = rememberSaveableStateHolder()
     var dates by rememberSaveable { mutableStateOf(MainDates()) }
     var adding by rememberSaveable { mutableStateOf(false) }
+    var quickDay by rememberSaveable { mutableLongStateOf(today.toEpochDay()) }
     var previewingFuture by remember { mutableStateOf(false) }
     var diaryEpoch by rememberSaveable { mutableStateOf<Long?>(null) }
     var diaryCategory by rememberSaveable { mutableStateOf<DiaryCategory?>(null) }
@@ -81,8 +82,8 @@ internal fun MainScreen(
         tab = MainTab.Calendar
     }
 
-    LaunchedEffect(openReminderDiary, openCycle, saving, diaryLocked, diaryDate, editor) {
-        if ((!openReminderDiary && openCycle == null) || saving || diaryLocked || diaryDate != null || editor != null) {
+    LaunchedEffect(openReminderDiary, openCycle, saving, diaryLocked, diaryDate, editor, adding) {
+        if ((!openReminderDiary && openCycle == null) || saving || diaryLocked || diaryDate != null || editor != null || adding) {
             return@LaunchedEffect
         }
         settings = null
@@ -130,19 +131,19 @@ internal fun MainScreen(
                 }
             } else {
                 QuickAddHost(
-                    adding, selected, !saving, backgroundBlocked = modalOpen || editor != null,
-                    onClose = { adding = false },
+                    adding, LocalDate.ofEpochDay(quickDay), today, store, diary, !saving,
+                    backgroundBlocked = modalOpen || editor != null,
+                    onClose = { if (!diary.saving && diary.pending == null) adding = false },
                     onMark = {
                         adding = false
-                        editPeriod(selected)
-                    },
-                    onCategory = { openDiary(it) }
+                        editPeriod(LocalDate.ofEpochDay(quickDay))
+                    }
                 ) {
                     val settingsPage = settings
                     if (settingsPage != null) {
                         tabState.SaveableStateProvider(settingsPage) {
                             SettingsScreen(
-                                settingsPage, updates, profile, enabled = !saving && !adding,
+                                settingsPage, store, updates, profile, enabled = !saving && !adding,
                                 back = ::backFromSettings,
                                 open = {
                                     if (it == SettingsPage.Name) tabState.removeState(it)
@@ -207,6 +208,7 @@ internal fun MainScreen(
                 tab = it
             },
             onAdd = {
+                if (!adding) quickDay = (diaryDate ?: selected).toEpochDay()
                 diaryDate?.let(::selectDate)
                 closeDiary()
                 adding = !adding

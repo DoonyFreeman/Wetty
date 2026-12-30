@@ -52,6 +52,7 @@ internal enum class SettingsPage(val title: String, val icon: Int? = null) {
 @Composable
 internal fun SettingsScreen(
     page: SettingsPage,
+    store: ProfileStore,
     updates: UpdateViewModel,
     profile: Profile,
     enabled: Boolean,
@@ -115,6 +116,7 @@ internal fun SettingsScreen(
                     preferences, enabled, notificationsAllowed, setPreferences
                 )
                 SettingsPage.Appearance -> SettingsCard {
+                    QuickSettingsButton(store, enabled, "Настроить панель «+»")
                     Column(Modifier.selectableGroup()) {
                         WettyPalette.entries.forEach { palette ->
                             val active = palette == preferences.palette

@@ -45,6 +45,16 @@ class ProfileStore internal constructor(private val app: Application) {
     private val endCheckStart = longPreferencesKey("end_check_start")
     private val endCheckAfter = longPreferencesKey("end_check_after")
 
+    private val quickLayoutKey = stringPreferencesKey("quick_layout")
+    internal val quickLayout = store.data.map { QuickLayout.decode(it[quickLayoutKey]) }.distinctUntilChanged()
+
+    internal suspend fun saveQuickLayout(layout: QuickLayout) {
+        store.edit { prefs ->
+            if (prefs[complete] == null) throw IOException("Profile is unavailable")
+            prefs[quickLayoutKey] = layout.encode()
+        }
+    }
+
     val profile = store.data.map { it.readProfile() }
 
     private fun Preferences.readProfile(): Profile? {
@@ -197,7 +207,9 @@ class ProfileStore internal constructor(private val app: Application) {
 
     internal suspend fun restore(backup: WettyBackup) {
         store.edit { prefs ->
+            val layout = prefs[quickLayoutKey]
             prefs.clear()
+            if (layout != null) prefs[quickLayoutKey] = layout
             prefs.writeProfile(backup.profile)
             for ((date, entry) in backup.diary) {
                 prefs[diaryKey(date)] = DiaryCodec.encode(entry)
