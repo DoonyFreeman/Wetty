@@ -14,6 +14,10 @@ enum class WettyPalette(
         "Розовый рассвет", Color(0xFFF896BD), Color(0xFFFFDCE9),
         listOf(Color(0xFFF9DCE8), Color(0xFFFEEBEC), Color(0xFFFFEDF0), Color(0xFFF8DAED))
     ),
+    LightRose(
+        "Светлая роза", Color(0xFFF2CAD7), Color(0xFFFAEDF2),
+        listOf(Color(0xFFFFF8FA), Color(0xFFF8F6F8), Color(0xFFF8F7FA), Color(0xFFFCEEF3))
+    ),
     Lilac(
         "Сиреневый", Color(0xFFDAB6F0), Color(0xFFEEDAF8),
         listOf(Color(0xFFEBDEF9), Color(0xFFF5EEFC), Color(0xFFFAF1FA), Color(0xFFE5D4F5))

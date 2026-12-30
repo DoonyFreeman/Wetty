@@ -36,17 +36,24 @@ internal fun roseSelection() = Brush.verticalGradient(
     .82f to Color(0xFFB91C59), 1f to Color(0xFFFF85B4)
 )
 
+private val cardShape = RoundedCornerShape(30.dp)
+
+internal fun Modifier.lightCard() = clip(cardShape)
+    .background(Color.White)
+    .border(1.dp, Color(0xFFE7D9E1), cardShape)
+
 @Composable
-fun Modifier.glass() = clip(RoundedCornerShape(30.dp))
+fun Modifier.glass() = if (LocalWettyPalette.current == WettyPalette.LightRose) lightCard() else clip(cardShape)
     .background(Brush.verticalGradient(
         0f to Color.White.copy(.93f), .09f to Color.White.copy(.57f),
         .67f to LocalWettyPalette.current.glassTint, 1f to Color.White.copy(.68f)
     ))
-    .border(1.5.dp, Color.White, RoundedCornerShape(30.dp))
+    .border(1.5.dp, Color.White, cardShape)
 
 @Composable
 internal fun Modifier.roseFramedGlass(opaque: Boolean = false): Modifier {
-    val shape = RoundedCornerShape(30.dp)
+    if (LocalWettyPalette.current == WettyPalette.LightRose) return lightCard()
+    val shape = cardShape
     val tint = LocalWettyPalette.current.swatch
     return shadow(8.dp, shape, ambientColor = tint, spotColor = Berry.copy(alpha = .34f))
         .then(if (opaque) Modifier.background(Color.White, shape) else Modifier)

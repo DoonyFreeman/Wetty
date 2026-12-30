@@ -135,5 +135,5 @@ private fun SettingsRow(
 
 @Composable
 private fun SettingsDivider() {
-    HorizontalDivider(Modifier.padding(horizontal = 12.dp), color = Color.White.copy(alpha = .8f))
+    HorizontalDivider(Modifier.padding(horizontal = 12.dp), color = if (LocalWettyPalette.current == WettyPalette.LightRose) Plum.copy(.12f) else Color.White.copy(.8f))
 }

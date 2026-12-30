@@ -22,6 +22,15 @@ class WettyBackupTest {
     )
 
     @Test
+    fun lightRoseSurvivesEncryptedTransferWithoutChangingOtherPreferences() {
+        val profile = backup.profile
+        val expected = backup.copy(profile = profile.copy(
+            preferences = profile.preferences.copy(palette = WettyPalette.LightRose)
+        ))
+        assertEquals(expected, readWettyBackup(ByteArrayInputStream(expected.encrypt(password)), password, today))
+    }
+
+    @Test
     fun opensSingleTextureVersionSixAndTransfersAllFieldsAgain() {
         val file = java.util.Base64.getDecoder().decode(
             "V0VUVFkGd5gcOl40wtrHxetCV6BX9xuqMff42prmnHFyzw4eUk7kO79ulAM9Ct3Y9c2xLApi5nuK+K6nRM3/WJ3OyyoseFNQFHkm" +
