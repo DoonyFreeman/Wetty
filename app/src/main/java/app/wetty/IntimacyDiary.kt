@@ -6,9 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -62,35 +59,6 @@ internal fun IntimacySection(
             if (it != entry.libido) onLibido(it)
         }
     }
-}
-
-@Composable
-internal fun IntimacyEditorDialog(
-    event: IntimacyEvent,
-    onChange: (IntimacyEvent) -> Unit,
-    onDismiss: () -> Unit,
-    onSave: () -> Unit,
-    onRemove: (() -> Unit)?
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Label("Запись о близости", 22, true) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.semantics { heading() }) { Label("Презерватив", 17, true) }
-                DiaryChoices(CondomUse.entries, true, { it == event.condom }, { it.label }) {
-                    onChange(event.copy(condom = it))
-                }
-                Box(Modifier.semantics { heading() }) { Label("Другие методы контрацепции", 17, true) }
-                DiaryChoices(Contraception.entries, true, { it in event.contraception }, { it.label }) {
-                    onChange(event.toggle(it))
-                }
-                if (onRemove != null) TextButton(onClick = onRemove) { Label("Удалить запись", 15, color = Berry) }
-            }
-        },
-        confirmButton = { TextButton(onClick = onSave) { Label("Сохранить", 16, true) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Label("Отмена", 16) } }
-    )
 }
 
 @Composable

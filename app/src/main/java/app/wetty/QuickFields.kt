@@ -1,19 +1,13 @@
 package app.wetty
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 
@@ -61,7 +55,7 @@ internal fun QuickFields(
                 diary.save(store, date, next)
             }
             if (draft.category == DiaryCategory.Intimacy) {
-                QuickIntimacy(shown, editable, diary, date, diary::changeQuick)
+                QuickIntimacy(original, shown, editable, diary)
             } else {
                 Column(Modifier.fillMaxWidth().background(Color.White.copy(.8f), RoundedCornerShape(20.dp))
                     .padding(horizontal = 10.dp, vertical = 6.dp)) {
@@ -87,60 +81,5 @@ internal fun QuickFields(
             },
             dismissButton = { TextButton(onClick = { diary.cancelPending(); onClose() }) { Label("Отменить правку", 15) } }
         )
-    }
-}
-
-@Composable
-private fun QuickIntimacy(
-    shown: DayEntry, enabled: Boolean, diary: DiaryViewModel, date: LocalDate, save: (DayEntry) -> Unit
-) {
-    val events = shown.recordedIntimacy
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
-        .background(if (shown.hasIntimacy) Color(0xFFFFDFEC) else Color.White)) {
-        val toggle = if (shown.canToggleIntimacy) Modifier.toggleable(shown.hasIntimacy, enabled, Role.Checkbox) {
-            save(shown.toggleSimpleIntimacy())
-        } else Modifier
-        Row(Modifier.fillMaxWidth().then(toggle).heightIn(min = 54.dp).padding(horizontal = 10.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Image(painterResource(R.drawable.quick_intimacy), null, Modifier.size(36.dp))
-            Spacer(Modifier.width(6.dp))
-            Box(Modifier.weight(1f)) {
-                Label(if (shown.canToggleIntimacy) "Отметить близость" else "Записи за день", 16, true)
-            }
-            if (shown.canToggleIntimacy) androidx.compose.material3.Checkbox(shown.hasIntimacy, null)
-            else Label("Записей: ${events.size}", 14, true)
-        }
-        // Keep the toggle in place even when this is the only section in a bottom-aligned sheet.
-        if (events.size <= 1) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(modifier = Modifier.weight(1f), enabled = enabled, onClick = {
-                    diary.intimacyEditor = DiaryViewModel.IntimacyEditor(
-                        date, events.indices.firstOrNull(), events.firstOrNull() ?: IntimacyEvent()
-                    )
-                }) { Label("Подробности", 14, true, Berry) }
-                if (events.isNotEmpty()) {
-                    TextButton(modifier = Modifier.weight(1f), enabled = enabled, onClick = {
-                        diary.intimacyEditor = DiaryViewModel.IntimacyEditor(date, null, IntimacyEvent())
-                    }) { Label("+ Ещё случай", 14, true, Berry) }
-                } else {
-                    Spacer(Modifier.weight(1f))
-                }
-            }
-        } else {
-            FlowRow {
-                events.forEachIndexed { index, event ->
-                    TextButton(enabled = enabled, onClick = {
-                        diary.intimacyEditor = DiaryViewModel.IntimacyEditor(date, index, event)
-                    }) {
-                        Label("Запись ${index + 1}", 14, true, Berry)
-                    }
-                }
-                if (events.size < MAX_INTIMACY_EVENTS_PER_DAY) {
-                    TextButton(enabled = enabled, onClick = {
-                        diary.intimacyEditor = DiaryViewModel.IntimacyEditor(date, null, IntimacyEvent())
-                    }) { Label("+ Ещё случай", 14, true, Berry) }
-                }
-            }
-        }
     }
 }

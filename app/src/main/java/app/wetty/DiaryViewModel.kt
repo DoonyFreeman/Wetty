@@ -38,6 +38,17 @@ internal class DiaryViewModel : ViewModel() {
         if (!saving && pending == null) quickDraft = quickDraft?.copy(entry = entry)
     }
 
+    fun changeQuickEvent(index: Int, event: IntimacyEvent?) {
+        val draft = quickDraft?.takeIf { it.category == DiaryCategory.Intimacy } ?: return
+        val day = draft.entry
+        val count = day.recordedIntimacy.size
+        when {
+            index in 0 until count -> changeQuick(day.editIntimacyEvent(index, event))
+            index == count && count < MAX_INTIMACY_EVENTS_PER_DAY && event != null ->
+                changeQuick(day.copy(intimacyEvents = day.intimacyEvents + event))
+        }
+    }
+
     var editor by mutableStateOf<Editor?>(null)
     var intimacyEditor by mutableStateOf<IntimacyEditor?>(null)
     var symptomEditor by mutableStateOf<SymptomEditor?>(null)

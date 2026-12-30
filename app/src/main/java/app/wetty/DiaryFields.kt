@@ -31,16 +31,35 @@ internal fun DiaryFields(
             },
             onDetails = { diary.symptomEditor = DiaryViewModel.SymptomEditor(date) }
         )
-        DiaryCategory.Intimacy -> IntimacySection(
-            shown, enabled,
-            onMark = { save(shown.toggleSimpleIntimacy()) },
-            onAdd = { diary.intimacyEditor = DiaryViewModel.IntimacyEditor(date, null, IntimacyEvent()) },
-            onEdit = { index ->
-                val event = shown.recordedIntimacy[index]
-                diary.intimacyEditor = DiaryViewModel.IntimacyEditor(date, index, event)
-            },
-            onLibido = { save(shown.copy(libido = it)) }
-        )
+        DiaryCategory.Intimacy -> {
+            val editor = diary.intimacyEditor?.takeIf { it.date == date }
+            if (editor != null) {
+                val index = editor.index
+                Label(if (index == null) "Новая запись" else "Запись ${index + 1}", 16, true)
+                IntimacyFields(editor.event, enabled, onChange = { diary.intimacyEditor = editor.copy(event = it) })
+                RoseButton("Сохранить", Modifier.fillMaxWidth(), enabled = enabled, onClick = {
+                    diary.intimacyEditor = null
+                    if (index != null) save(shown.editIntimacyEvent(index, editor.event))
+                    else if (shown.recordedIntimacy.size < MAX_INTIMACY_EVENTS_PER_DAY) {
+                        save(shown.copy(intimacyEvents = shown.intimacyEvents + editor.event))
+                    }
+                })
+                TextButton(onClick = { diary.intimacyEditor = null }) { Label("Отмена", 15) }
+                if (index != null) TextButton(enabled = enabled, onClick = {
+                    diary.intimacyEditor = null
+                    save(shown.editIntimacyEvent(index, null))
+                }) { Label("Удалить запись", 15, color = Berry) }
+            } else IntimacySection(
+                shown, enabled,
+                onMark = { save(shown.toggleSimpleIntimacy()) },
+                onAdd = { diary.intimacyEditor = DiaryViewModel.IntimacyEditor(date, null, IntimacyEvent()) },
+                onEdit = { index ->
+                    val event = shown.recordedIntimacy[index]
+                    diary.intimacyEditor = DiaryViewModel.IntimacyEditor(date, index, event)
+                },
+                onLibido = { save(shown.copy(libido = it)) }
+            )
+        }
         DiaryCategory.Medication, DiaryCategory.Metrics -> {
             if (category == DiaryCategory.Metrics) {
                 MeasurementSection(shown.measurements, enabled) { kind ->

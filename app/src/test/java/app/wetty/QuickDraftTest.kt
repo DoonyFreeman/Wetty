@@ -38,4 +38,34 @@ class QuickDraftTest {
         diary.clear()
         assertNull(diary.quickDraft)
     }
+
+    @Test fun inlineChangesEditOneEventAndOnlyAppendAtTheRequestedPosition() {
+        val diary = DiaryViewModel()
+        val first = IntimacyEvent(CondomUse.Used, comment = "Первый")
+        val original = DayEntry(intimacyEvents = listOf(first))
+        diary.beginQuick(date, DiaryCategory.Intimacy, original)
+        val second = IntimacyEvent(CondomUse.Failed)
+        diary.changeQuickEvent(1, second)
+        diary.changeQuickEvent(1, second.copy(comment = "Второй"))
+        assertEquals(listOf(first, second.copy(comment = "Второй")), diary.quickDraft?.entry?.recordedIntimacy)
+        diary.changeQuickEvent(1, null)
+        assertEquals(original, diary.quickDraft?.entry)
+        diary.changeQuickEvent(0, null)
+        diary.dismissEditors()
+        diary.beginQuick(date, DiaryCategory.Intimacy, original)
+        assertEquals(original, diary.quickDraft?.entry)
+    }
+
+    @Test fun inlineEditsRespectLegacyOffsetsAndDailyLimit() {
+        val diary = DiaryViewModel()
+        val original = DayEntry(mapOf(DiaryCategory.Intimacy to listOf("Близость")),
+            List(MAX_INTIMACY_EVENTS_PER_DAY - 1) { IntimacyEvent(CondomUse.Used) })
+        diary.beginQuick(date, DiaryCategory.Intimacy, original)
+        diary.changeQuickEvent(MAX_INTIMACY_EVENTS_PER_DAY, IntimacyEvent())
+        assertEquals(original, diary.quickDraft?.entry)
+        diary.changeQuickEvent(0, IntimacyEvent(comment = "Тест"))
+        val edited = requireNotNull(diary.quickDraft).entry
+        assertFalse(edited.hasLegacyIntimacy)
+        assertEquals(original.intimacyEvents, edited.intimacyEvents.drop(1))
+    }
 }

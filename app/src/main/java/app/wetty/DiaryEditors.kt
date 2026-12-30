@@ -32,27 +32,6 @@ internal fun DiaryEditors(
         )
     }
 
-    val intimacyEditor = diary.intimacyEditor?.takeIf { it.date == date }
-    if (intimacyEditor != null) {
-        IntimacyEditorDialog(
-            event = intimacyEditor.event,
-            onChange = { diary.intimacyEditor = intimacyEditor.copy(event = it) },
-            onDismiss = { diary.intimacyEditor = null },
-            onSave = {
-                diary.intimacyEditor = null
-                val index = intimacyEditor.index
-                if (index != null) save(shown.editIntimacyEvent(index, intimacyEditor.event))
-                else if (shown.recordedIntimacy.size < MAX_INTIMACY_EVENTS_PER_DAY) {
-                    save(shown.copy(intimacyEvents = shown.intimacyEvents + intimacyEditor.event))
-                }
-            },
-            onRemove = if (intimacyEditor.index == null) null else ({
-                diary.intimacyEditor = null
-                remove(shown.editIntimacyEvent(intimacyEditor.index, null))
-            })
-        )
-    }
-
     val dischargeEditor = diary.dischargeEditor?.takeIf { it.date == date }
     if (dischargeEditor != null) {
         fun saveDischarge(record: Discharge) {

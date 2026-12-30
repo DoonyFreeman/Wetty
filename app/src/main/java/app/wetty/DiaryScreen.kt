@@ -64,7 +64,12 @@ internal fun DiaryScreen(
 
     fun save(next: DayEntry) = diary.save(store, date, next)
 
+    val editingEvent = diary.intimacyEditor?.date == date
     fun close() {
+        if (editingEvent) {
+            diary.intimacyEditor = null
+            return
+        }
         if (!saving && pending == null) onClose()
     }
 
@@ -85,6 +90,7 @@ internal fun DiaryScreen(
             val status = when {
                 saving -> "Сохраняем…"
                 pending != null -> "Ошибка записи"
+                editingEvent -> "Черновик"
                 shown?.isEmpty == false -> "✓ Сохранено"
                 else -> null
             }
@@ -94,7 +100,7 @@ internal fun DiaryScreen(
             }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            DiaryArrow("Предыдущий день", previous = true, enabled = ready) {
+            DiaryArrow("Предыдущий день", previous = true, enabled = ready && !editingEvent) {
                 onSelectDate(date.minusDays(1))
             }
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
@@ -102,7 +108,7 @@ internal fun DiaryScreen(
                     Label(date.format(fullDate), 18, true)
                 }
             }
-            DiaryArrow("Следующий день", previous = false, enabled = enabled && date < today) {
+            DiaryArrow("Следующий день", previous = false, enabled = enabled && !editingEvent && date < today) {
                 onSelectDate(date.plusDays(1))
             }
         }
@@ -130,7 +136,10 @@ internal fun DiaryScreen(
                 item { DiarySummary(shown) }
                 items(DiaryCategory.entries, key = { it.name }) { category ->
                     DiarySection(category, expanded == category,
-                        onToggle = { expanded = if (expanded == category) null else category }
+                        onToggle = {
+                            if (editingEvent) diary.intimacyEditor = null
+                            expanded = if (expanded == category) null else category
+                        }
                     ) {
                         DiaryFields(category, shown, enabled, diary, date, ::save)
                     }
