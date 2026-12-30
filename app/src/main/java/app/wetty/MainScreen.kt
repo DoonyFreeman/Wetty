@@ -90,7 +90,9 @@ internal fun MainScreen(
         selectDate(today)
         adding = false
         if (openReminderDiary) openDiary(category = null, date = today)
-        else if (openCycle in profile.preferences.cycleReminders && cycleReminderDates(profile)[openCycle] == today) {
+        else if (openCycle != null && openCycle in profile.preferences.cycleReminders &&
+            (openCycle.recurring || cycleReminderDates(profile)[openCycle] == today)
+        ) {
             notice = openCycle
         }
         onReminderOpened()
@@ -218,7 +220,20 @@ internal fun MainScreen(
             title = { Label("Напоминание Ветти", 20, true) },
             text = { EditorialText(kind.message, 16) },
             confirmButton = {
-                androidx.compose.material3.TextButton(onClick = { notice = null }) { Label("Понятно", 16, true, Berry) }
+                androidx.compose.material3.TextButton(onClick = {
+                    notice = null
+                    when (kind) {
+                        CycleReminder.Summary -> tab = MainTab.Analytics
+                        CycleReminder.Backup -> settings = SettingsPage.Transfer
+                        CycleReminder.Medication -> openDiary(DiaryCategory.Medication, today)
+                        else -> Unit
+                    }
+                }) { Label(when (kind) {
+                    CycleReminder.Summary -> "К аналитике"
+                    CycleReminder.Backup -> "К переносу данных"
+                    CycleReminder.Medication -> "В дневник"
+                    else -> "Понятно"
+                }, 16, true, Berry) }
             }
         )
     }

@@ -223,7 +223,7 @@ class ProfileStore internal constructor(private val app: Application) {
             val profile = prefs.readProfile() ?: return@edit
             if (!isCycleReminderDue(profile, kind, due, now)) return@edit
             val key = stringPreferencesKey("last_reminder_" + kind.id)
-            val claim = cycleReminderKey(profile, kind)
+            val claim = cycleReminderKey(profile, kind, due.toLocalDate())
             if (prefs[key] != claim) {
                 prefs[key] = claim
                 claimed = true

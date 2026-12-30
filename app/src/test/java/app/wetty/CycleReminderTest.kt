@@ -59,4 +59,19 @@ class CycleReminderTest {
         assertFalse(isCycleReminderDue(current, CycleReminder.PeriodEnd, old, old))
         assertEquals(old.plusHours(1), nextCycleReminder(current, CycleReminder.PeriodEnd, old))
     }
+
+    @Test fun dailyAndMonthlySchedulesNeedNoCycleHistoryAndSkipPastTimes() {
+        val empty = Profile(null, emptyList(), profile.preferences.copy(calendarForecast = false))
+        val now = ZonedDateTime.parse("2026-12-31T20:01:00+03:00")
+        val tomorrow = now.plusDays(1).withMinute(0)
+        for (kind in listOf(CycleReminder.Medication, CycleReminder.Contraception, CycleReminder.Summary)) {
+            assertEquals(tomorrow, nextCycleReminder(empty, kind, now))
+            assertTrue(isCycleReminderDue(empty, kind, tomorrow, tomorrow.plusMinutes(5)))
+            assertFalse(isCycleReminderDue(empty, kind, tomorrow, tomorrow.plusDays(1)))
+        }
+        assertEquals(tomorrow.plusDays(14), nextCycleReminder(empty, CycleReminder.Backup, now))
+        assertEquals(tomorrow.plusMonths(1), nextCycleReminder(empty, CycleReminder.Summary, tomorrow))
+        assertNotEquals(cycleReminderKey(empty, CycleReminder.Medication, last),
+            cycleReminderKey(empty, CycleReminder.Medication, last.plusDays(1)))
+    }
 }

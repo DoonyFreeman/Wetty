@@ -91,7 +91,7 @@ internal fun NotificationSettings(
     }
     SettingsCard {
         EditorialText("События цикла", 19, bold = true)
-        CycleReminder.entries.forEach { reminder ->
+        CycleReminder.entries.filterNot { it.recurring }.forEach { reminder ->
             SettingsToggle(reminder.title, reminder in preferences.cycleReminders, enabled) {
                 requestToggle(reminder.id, it)
             }
@@ -99,7 +99,16 @@ internal fun NotificationSettings(
         EditorialText("Даты приблизительные и совпадают с календарём. Для ожидаемого начала и фертильного окна нужен включённый прогноз и достаточная история. Уточнение окончания доступно и без прогноза.", 15)
     }
     SettingsCard {
-        EditorialText("Время напоминаний", 19, bold = true)
+        EditorialText("По расписанию", 19, bold = true)
+        CycleReminder.entries.filter { it.recurring }.forEach { reminder ->
+            SettingsToggle(reminder.title, reminder in preferences.cycleReminders, enabled) {
+                requestToggle(reminder.id, it)
+            }
+        }
+        EditorialText("Это напоминания для самопроверки. Они не отмечают приём и не заменяют будильник. Android может задержать доставку.", 15)
+    }
+    SettingsCard {
+        EditorialText("Общее время напоминаний", 19, bold = true)
         val hour = preferences.reminderMinute / 60
         val minute = preferences.reminderMinute % 60
         if (editingTime) {

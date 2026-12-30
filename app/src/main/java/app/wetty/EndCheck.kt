@@ -17,12 +17,3 @@ internal fun Profile.shouldAskForEnd(today: LocalDate): Boolean {
     val due = endCheckDate() ?: return false
     return today in due..maxOf(due, periods.last().start.plusDays(13))
 }
-
-internal val CycleReminder.message: String
-    get() = when (this) {
-        CycleReminder.BeforePeriod -> "Примерно через два дня начнётся ожидаемый диапазон месячных."
-        CycleReminder.PeriodStart -> "Сегодня первый день ожидаемого диапазона. Если месячные начались, можно отметить их в календаре."
-        CycleReminder.PeriodEnd -> "Месячные закончились? Уточни последний день на экране «Сегодня»."
-        CycleReminder.FertileWindow -> "Сегодня начало предполагаемого фертильного окна. $forecastNotice"
-        CycleReminder.MissingPeriod -> "Ожидаемый диапазон начала прошёл. Если месячные уже начались, можно добавить дату."
-    }
