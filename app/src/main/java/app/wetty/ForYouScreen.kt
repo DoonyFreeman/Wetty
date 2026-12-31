@@ -271,7 +271,7 @@ private fun ArticleReader(article: Article) {
                     displaySize = artworkSize, viewport = viewport, entry = R.drawable.wetty_sleepy_hug_entry)
                 Article.Diary -> WettyArtwork(R.drawable.wetty_support, R.drawable.wetty_support_static,
                     displaySize = artworkSize, viewport = viewport, entry = R.drawable.wetty_blink_static)
-                Article.History -> ArticleCover(article, Modifier.size(artworkSize))
+                else -> ArticleCover(article, Modifier.size(artworkSize))
             }
             EditorialText("1 мин чтения", 15)
         }
@@ -290,12 +290,19 @@ private fun ArticleCover(article: Article, modifier: Modifier) {
         Article.Sleep -> R.drawable.article_sleep
         Article.Diary -> R.drawable.article_diary
         Article.History -> R.drawable.quick_period
+        Article.WindDown -> R.drawable.wetty_sleepy_hug_static
+        Article.Breathing -> R.drawable.wetty_mood_calm_static
+        Article.Headache -> R.drawable.quick_note
+        Article.Comfort -> R.drawable.wetty_support_static
+        Article.Bloating -> R.drawable.quick_symptoms
+        Article.Patterns -> R.drawable.quick_metrics
+        Article.Changes -> R.drawable.wetty_read_look_static
     }
     Image(
         painterResource(resource), null,
         modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(15.dp))
             .background(Color(0xFFF9D2EA)),
-        contentScale = if (article == Article.History) ContentScale.Fit else ContentScale.Crop
+        contentScale = ContentScale.Fit
     )
 }
 
