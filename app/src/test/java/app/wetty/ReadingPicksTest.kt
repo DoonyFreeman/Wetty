@@ -40,4 +40,18 @@ class ReadingPicksTest {
         assertEquals(Article.Sleep, picks.first().article)
         assertEquals(1, picks.count { it.reason != null })
     }
+
+    @Test fun additionalTopicsRequireAnExplicitPositiveMark() {
+        for ((symptom, id) in mapOf(
+            DiarySymptom.Nausea to "nausea", DiarySymptom.BackPain to "back_pain",
+            DiarySymptom.Constipation to "constipation", DiarySymptom.Dizziness to "dizziness",
+            DiarySymptom.BreastTenderness to "breast_pain", DiarySymptom.Dryness to "dryness"
+        )) {
+            val pick = readingPicks(today) { day(symptom) }.first()
+            assertEquals(id, pick.article.id)
+            assertEquals(symptom.title, pick.reason)
+            val absent = DayEntry().withSymptom(symptom, SymptomMark.Absent)
+            assertEquals(readingPicks(today) { null }, readingPicks(today) { absent })
+        }
+    }
 }

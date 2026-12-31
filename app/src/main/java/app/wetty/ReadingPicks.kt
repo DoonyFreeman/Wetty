@@ -11,6 +11,12 @@ private fun DiarySymptom.reading(): Article? = when (this) {
     DiarySymptom.Bloating -> Article.Bloating
     DiarySymptom.Cramps -> Article.Comfort
     DiarySymptom.Itching, DiarySymptom.Burning -> Article.Changes
+    DiarySymptom.Nausea -> Article.Nausea
+    DiarySymptom.Dizziness -> Article.Dizziness
+    DiarySymptom.Constipation -> Article.Constipation
+    DiarySymptom.BreastTenderness -> Article.BreastTenderness
+    DiarySymptom.Dryness -> Article.Dryness
+    DiarySymptom.BackPain -> Article.BackPain
     else -> null
 }
 

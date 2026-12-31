@@ -297,6 +297,12 @@ private fun ArticleReader(article: Article) {
 @Composable
 private fun ArticleCover(article: Article, modifier: Modifier) {
     val resource = when (article) {
+        Article.Nausea -> R.drawable.quick_note
+        Article.Dizziness -> R.drawable.wetty_support_static
+        Article.Constipation -> R.drawable.quick_symptoms
+        Article.BreastTenderness -> R.drawable.quick_period
+        Article.Dryness -> R.drawable.wetty_mood_calm_static
+        Article.BackPain -> R.drawable.wetty_support_static
         Article.Sleep -> R.drawable.article_sleep
         Article.Diary -> R.drawable.article_diary
         Article.History -> R.drawable.quick_period
