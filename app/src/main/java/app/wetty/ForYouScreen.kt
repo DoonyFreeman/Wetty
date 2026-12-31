@@ -4,6 +4,9 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -11,6 +14,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -55,6 +60,8 @@ internal fun ForYouScreen(
     var bookmarkFailed by remember { mutableStateOf(false) }
     var writing by remember { mutableStateOf(false) }
     var section by rememberSaveable { mutableStateOf(LibraryTab.Featured) }
+    var topic by rememberSaveable { mutableStateOf(ArticleTopic.All) }
+    val topicsScroll = rememberScrollState()
     var article by rememberSaveable { mutableStateOf<Article?>(null) }
     var evidence by rememberSaveable { mutableStateOf<DiarySymptom?>(null) }
     val lists = rememberSaveableStateHolder()
@@ -155,7 +162,33 @@ internal fun ForYouScreen(
                         section = LibraryTab.entries[it]
                     }
                 }
-                lists.SaveableStateProvider(section.name) {
+                if (section == LibraryTab.Articles) {
+                    val palette = LocalWettyPalette.current
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(topicsScroll).padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        ArticleTopic.entries.forEach { option ->
+                            val selected = option == topic
+                            val requester = remember { BringIntoViewRequester() }
+                            if (selected) {
+                                LaunchedEffect(LocalDensity.current, topicsScroll.viewportSize) {
+                                    requester.bringIntoView()
+                                }
+                            }
+                            FilterChip(
+                                modifier = Modifier.bringIntoViewRequester(requester),
+                                selected = selected, enabled = !overlayOpen, onClick = { topic = option },
+                                label = { Label(option.title, 14, selected, if (selected) Color.White else Plum) },
+                                shape = Capsule,
+                                colors = FilterChipDefaults.filterChipColors(
+                                    containerColor = palette.glassTint.copy(alpha = .46f), selectedContainerColor = Berry
+                                )
+                            )
+                        }
+                    }
+                }
+                lists.SaveableStateProvider(if (section == LibraryTab.Articles) "articles-${topic.name}" else section.name) {
                     if (section == LibraryTab.Featured && read.loading) {
                         EditorialText(
                             "Загружаем подборку…", 15,
@@ -185,7 +218,7 @@ internal fun ForYouScreen(
                         }
                         val picks = when (section) {
                             LibraryTab.Featured -> content?.picks ?: readingPicks(today) { null }
-                            LibraryTab.Articles -> Article.entries.map { ReadingPick(it) }
+                            LibraryTab.Articles -> topic.articles.map { ReadingPick(it) }
                             LibraryTab.Saved -> Article.entries.filter { it.id in content?.bookmarks.orEmpty() }
                                 .map { ReadingPick(it) }
                         }
