@@ -6,8 +6,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -46,7 +46,7 @@ internal fun CalendarDayCard(
         if (expanded) -90f else 90f, tween(150, easing = FastOutSlowInEasing), label = "Карточка дня"
     )
     val canWrite = date <= today
-    Column(Modifier.fillMaxWidth().roseFramedGlass()) {
+    Column(Modifier.fillMaxWidth().roseFramedGlass().contentEntrance(date)) {
         val dragHandle = if (enabled) Modifier.pointerInput(Unit) {
             var travel = 0f
             detectVerticalDragGestures(
@@ -97,8 +97,8 @@ internal fun CalendarDayCard(
         }
         AnimatedVisibility(
             visible = expanded,
-            enter = fadeIn(tween(160)) + slideInVertically(tween(180, easing = FastOutSlowInEasing)) { it / 12 },
-            exit = fadeOut(tween(95)) + slideOutVertically(tween(120, easing = FastOutSlowInEasing)) { it / 14 }
+            enter = fadeIn(tween(160)) + expandVertically(tween(200), expandFrom = Alignment.Top),
+            exit = fadeOut(tween(95)) + shrinkVertically(tween(160), shrinkTowards = Alignment.Top)
         ) {
             val accessibility = if (expanded) Modifier else Modifier.clearAndSetSemantics { hideFromAccessibility() }
             Column(

@@ -57,7 +57,7 @@ internal fun FloImportDialog(store: ProfileStore, model: FloImportViewModel, clo
     val step = model.step
     Dialog(onDismissRequest = ::dismiss, properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn)) {
         Surface(shape = RoundedCornerShape(24.dp)) {
-            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.fillMaxWidth().contentEntrance(step::class to guide).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 EditorialText("Импорт из Flo", 22, Modifier.semantics { heading() }, bold = true)
                 key(step::class) {
                     LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -31,7 +31,7 @@ internal fun SymptomObservationsCard(
     openDiary: (LocalDate) -> Unit
 ) {
     Column(
-        Modifier.fillMaxWidth().lightCard().padding(15.dp),
+        Modifier.fillMaxWidth().lightCard().roseResize().padding(15.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
         EditorialText("Симптомы перед месячными", 22, Modifier.semantics { heading() }, bold = true)

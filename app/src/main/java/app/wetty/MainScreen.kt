@@ -125,16 +125,18 @@ internal fun MainScreen(
     ) {
         Box(Modifier.weight(1f).fillMaxWidth().screenEntrance(ScreenPosition(tab, settings, diaryDate != null))) {
             if (diaryDate != null) {
-                key(diaryDate) {
-                    DiaryScreen(
-                        store, diary, diaryDate, today, profile.dayOn(diaryDate), diaryCategory,
-                        onSelectDate = {
-                            diary.written?.let(diary::acknowledge)
-                            selectDate(it)
-                            diaryEpoch = it.toEpochDay()
-                        },
-                        onClose = ::closeDiary
-                    )
+                Box(Modifier.fillMaxSize().contentEntrance(diaryDate)) {
+                    key(diaryDate) {
+                        DiaryScreen(
+                            store, diary, diaryDate, today, profile.dayOn(diaryDate), diaryCategory,
+                            onSelectDate = {
+                                diary.written?.let(diary::acknowledge)
+                                selectDate(it)
+                                diaryEpoch = it.toEpochDay()
+                            },
+                            onClose = ::closeDiary
+                        )
+                    }
                 }
             } else {
                 val quickDate = LocalDate.ofEpochDay(quickDay)

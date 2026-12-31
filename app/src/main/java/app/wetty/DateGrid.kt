@@ -142,7 +142,7 @@ internal fun DateMonthGrid(
                 }
             }
         }
-        Column(Modifier.selectableGroup()) {
+        Column(Modifier.contentEntrance(month).roseResize().selectableGroup()) {
             repeat((offset + month.lengthOfMonth() + 6) / 7) { week ->
                 val weekStart = first.plusDays((week * 7 - offset).toLong())
                 val weekFirst = maxOf(first, weekStart)

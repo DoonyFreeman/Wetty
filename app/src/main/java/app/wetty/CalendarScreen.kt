@@ -51,7 +51,7 @@ internal fun CalendarScreen(
     }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(key(showYear) { rememberScrollState() })
+        Modifier.fillMaxSize().contentEntrance(showYear).verticalScroll(key(showYear) { rememberScrollState() })
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {

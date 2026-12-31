@@ -58,7 +58,7 @@ internal fun SymptomHeatmap(stats: SymptomStatistics, today: LocalDate, range: A
         symptomHeatmapDays(month, from, today, symptom, stats.marksByDate)
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+    Column(Modifier.contentEntrance(symptom to month), verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Box(Modifier.semantics { heading() }) { EditorialText("Тепловая карта симптомов", 19, bold = true) }
         SymptomPicker(symptoms, symptom) {
             selectedId = it.id

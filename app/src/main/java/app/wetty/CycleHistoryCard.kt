@@ -32,7 +32,7 @@ internal fun CycleHistoryCard(
     onMore: () -> Unit
 ) {
     val page = remember(summary, shownRows) { summary.historyPage(shownRows) }
-    Column(Modifier.fillMaxWidth().lightCard().padding(horizontal = 15.dp, vertical = 10.dp)) {
+    Column(Modifier.fillMaxWidth().lightCard().roseResize().padding(horizontal = 15.dp, vertical = 10.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween) {
             Box(Modifier.weight(1f).semantics { heading() }) { Label("История циклов", 22, true) }

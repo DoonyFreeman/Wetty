@@ -102,14 +102,14 @@ internal fun QuickSettingsEditor(store: ProfileStore, enabled: Boolean, panel: D
     }
     val canSave = enabled && layout != null && !saving
     if (panel != null) {
-        fields()
+        Column(Modifier.fillMaxWidth().roseResize()) { fields() }
         RoseButton("Сохранить", Modifier.fillMaxWidth(), enabled = canSave, onClick = ::save)
         TextButton(enabled = enabled && !saving, onClick = close) { Label("Отмена", 16) }
     } else {
         AlertDialog(
             onDismissRequest = { if (!saving) close() },
             title = { Label("Панель «+»", 23, true) },
-            text = { Column(Modifier.verticalScroll(rememberScrollState())) { fields() } },
+            text = { Column(Modifier.verticalScroll(rememberScrollState()).roseResize()) { fields() } },
             confirmButton = {
                 TextButton(enabled = canSave, onClick = ::save) { Label("Сохранить", 16, true, Berry) }
             },

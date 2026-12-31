@@ -21,7 +21,7 @@ internal fun CycleSummaryCard(
     onToggle: () -> Unit
 ) {
     val cycles = summary.cycles
-    Column(Modifier.fillMaxWidth().lightCard().padding(15.dp)) {
+    Column(Modifier.fillMaxWidth().lightCard().roseResize().padding(15.dp)) {
         Box(Modifier.semantics { heading() }) { Label("Длина цикла", 23, true) }
         if (summary.averageDays == null) {
             Spacer(Modifier.height(8.dp))

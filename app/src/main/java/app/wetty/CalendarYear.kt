@@ -70,7 +70,7 @@ internal fun CalendarYear(
         Label("Загружаем записи…", 14)
     }
 
-    Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.contentEntrance(year).selectableGroup(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         for (row in 0 until 6) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 for (column in 0 until 2) {

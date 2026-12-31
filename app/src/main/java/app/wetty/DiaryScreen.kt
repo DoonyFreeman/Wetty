@@ -205,7 +205,7 @@ private fun DiarySection(
     Column(
         Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(
             lerp(Color.White, palette.glassTint, .24f), palette.glassTint.copy(alpha = .80f)
-        )), shape).border(1.dp, Color.White.copy(alpha = .9f), shape)
+        )), shape).border(1.dp, Color.White.copy(alpha = .9f), shape).roseResize()
     ) {
         Row(
             Modifier.fillMaxWidth().toggleable(expanded, role = Role.Button, onValueChange = { onToggle() })
@@ -216,7 +216,7 @@ private fun DiarySection(
             Image(painterResource(category.icon), null, Modifier.size(31.dp))
             Box(Modifier.weight(1f).padding(horizontal = 10.dp)) { Label(category.title, 18, true) }
             Icon(painterResource(R.drawable.ic_settings_chevron), null, Modifier.size(15.dp)
-                .graphicsLayer { rotationZ = if (expanded) -90f else 90f }, tint = Plum)
+                .disclosureArrow(expanded), tint = Plum)
         }
         if (expanded) {
             HorizontalDivider(Modifier.padding(horizontal = 12.dp), color = Color.White)

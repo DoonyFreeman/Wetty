@@ -126,6 +126,7 @@ private val onboardingButton = Modifier.fillMaxWidth().padding(horizontal = 26.d
 internal val fullDate = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.forLanguageTag("ru"))
 
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 private fun WettyApp(store: ProfileStore, activity: MainActivity, draft: OnboardingViewModel, transfer: TransferViewModel) {
     var profile by remember { mutableStateOf<Profile?>(null) }
     val palette = profile?.preferences?.palette ?: WettyPalette.Rose
@@ -140,7 +141,10 @@ private fun WettyApp(store: ProfileStore, activity: MainActivity, draft: Onboard
         LocalWettyMotion provides (profile?.preferences?.animateWetty ?: true)
     ) {
         MaterialTheme(colorScheme = lightColorScheme(primary = Berry, onSurface = Plum, surface = palette.backdrop[1])) {
-            CompositionLocalProvider(LocalIndication provides RoseIndication) {
+            CompositionLocalProvider(
+                LocalIndication provides RoseIndication,
+                LocalRippleConfiguration provides RippleConfiguration(color = Berry)
+            ) {
                 Box(
                     Modifier.fillMaxSize().roseBackdrop(palette).safeDrawingPadding().imePadding(),
                     contentAlignment = Alignment.Center

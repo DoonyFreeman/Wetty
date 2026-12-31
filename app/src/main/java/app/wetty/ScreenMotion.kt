@@ -1,6 +1,8 @@
 package app.wetty
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.*
@@ -40,6 +42,33 @@ internal fun Modifier.screenEntrance(position: ScreenPosition): Modifier {
     }
     val sign = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1 else -1
     return graphicsLayer {
-        translationX = if (scale?.scaleFactor == 0f) 0f else sign * 10.dp.toPx() * offset.value
+        val displacement = if (scale?.scaleFactor == 0f) 0f else offset.value
+        translationX = sign * 12.dp.toPx() * displacement
+        alpha = 1f - .32f * kotlin.math.abs(displacement)
     }
+}
+
+// Keep scroll state and input owners in place when only the displayed content changes.
+@Composable
+internal fun Modifier.contentEntrance(key: Any): Modifier {
+    val scale = rememberCoroutineScope().coroutineContext[MotionDurationScale]
+    var mounted by remember { mutableStateOf(false) }
+    val progress = remember(key) { Animatable(if (mounted) 0f else 1f) }
+    SideEffect { mounted = true }
+    LaunchedEffect(progress) {
+        if (progress.value < 1f) progress.animateTo(1f, tween(190, easing = LinearOutSlowInEasing))
+    }
+    return graphicsLayer {
+        val remaining = if (scale?.scaleFactor == 0f) 0f else 1f - progress.value
+        translationY = 7.dp.toPx() * remaining
+        alpha = 1f - .44f * remaining
+    }
+}
+
+internal fun Modifier.roseResize() = animateContentSize(tween(210))
+
+@Composable
+internal fun Modifier.disclosureArrow(expanded: Boolean): Modifier {
+    val angle = animateFloatAsState(if (expanded) -90f else 90f, tween(170), label = "Раскрытие")
+    return graphicsLayer { rotationZ = angle.value }
 }

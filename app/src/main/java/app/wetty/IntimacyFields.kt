@@ -12,7 +12,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
@@ -118,6 +117,6 @@ internal fun Disclosure(title: String, enabled: Boolean, expanded: Boolean, togg
         .heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) { Label(title, 15, true, Berry) }
         Icon(painterResource(R.drawable.ic_settings_chevron), null,
-            Modifier.size(16.dp).graphicsLayer { rotationZ = if (expanded) -90f else 90f }, tint = Berry)
+            Modifier.size(16.dp).disclosureArrow(expanded), tint = Berry)
     }
 }

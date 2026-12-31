@@ -1,5 +1,9 @@
 package app.wetty
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -103,8 +107,10 @@ internal fun Today(
             }
         }
         TodayWeek(today, selected, starts, enabled = !saving, onSelect = onSelectDate)
-        if (selected != today) {
-            TextButton(onClick = { onSelectDate(today) }, enabled = !saving) { Label("Сегодня", 15, true, Berry) }
+        AnimatedVisibility(visible = selected != today,
+            enter = expandVertically(tween(180)),
+            exit = shrinkVertically(tween(150))) {
+            TextButton(onClick = { onSelectDate(today) }, enabled = !saving && selected != today) { Label("Сегодня", 15, true, Berry) }
         }
 
         Spacer(Modifier.height(4.dp))

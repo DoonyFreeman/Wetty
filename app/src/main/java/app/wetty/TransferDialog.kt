@@ -56,7 +56,7 @@ internal fun TransferDialog(store: ProfileStore, model: TransferViewModel, hasPr
     ) {
         Surface(shape = RoundedCornerShape(24.dp)) {
             Column(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
+                Modifier.fillMaxWidth().contentEntrance(model.step::class).verticalScroll(rememberScrollState()).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 EditorialText("Перенос данных", 24, Modifier.semantics { heading() }, bold = true)

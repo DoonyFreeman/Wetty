@@ -48,7 +48,7 @@ internal fun AnalyticsScreen(
     val summary = remember(periods, today, range) { periods.cycleSummary(today, range) }
     val current = periods.lastOrNull { it.start <= today }
     Column(
-        Modifier.fillMaxSize().verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+        Modifier.fillMaxSize().contentEntrance(range).verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         FlowRow(

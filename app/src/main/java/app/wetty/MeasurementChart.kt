@@ -49,7 +49,7 @@ internal fun MeasurementAnalyticsCard(
     val kind = readings.orEmpty().chartKind(choice)
     var showReadings by rememberSaveable(range, kind) { mutableStateOf(false) }
     Column(
-        Modifier.fillMaxWidth().lightCard().padding(15.dp),
+        Modifier.fillMaxWidth().lightCard().contentEntrance(kind).roseResize().padding(15.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Box(Modifier.semantics { heading() }) { Label("Измерения", 23, true) }

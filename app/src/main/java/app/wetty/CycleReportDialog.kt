@@ -49,7 +49,7 @@ internal fun CycleReportDialog(store: ProfileStore, model: CycleReportViewModel,
     ) {
         Surface(shape = RoundedCornerShape(24.dp)) {
             Column(
-                Modifier.fillMaxWidth().padding(16.dp),
+                Modifier.fillMaxWidth().contentEntrance(model.step::class).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 EditorialText("Отчёт PDF", 24, Modifier.semantics { heading() }, bold = true)

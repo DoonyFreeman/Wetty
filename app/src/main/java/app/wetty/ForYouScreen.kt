@@ -94,7 +94,7 @@ internal fun ForYouScreen(
 
     BackHandler(!overlayOpen && (article != null || evidence != null || section != LibraryTab.Featured), onBack = ::back)
 
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().contentEntrance(Triple(section, topic, article ?: evidence))) {
         val currentArticle = article
         val currentEvidence = evidence
         val content = read.data
