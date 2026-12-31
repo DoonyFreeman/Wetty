@@ -19,12 +19,12 @@ internal fun QuickFields(
     today: LocalDate,
     enabled: Boolean,
     draft: DiaryViewModel.QuickDraft?,
+    read: ScreenRead<DayEntry>,
+    layout: ScreenRead<QuickLayout>,
     onConfigure: () -> Unit,
     onMark: () -> Unit,
     onClose: () -> Unit
 ) {
-    val read = rememberRead(store, date) { store.observeDiary(date) }
-    val layout = rememberRead(store) { store.quickLayout }
     val pending = diary.pending?.takeIf { it.date == date }
     val ready = enabled && !diary.saving && diary.pending == null && diary.written == null
     val editable = ready && date <= today && !read.failed

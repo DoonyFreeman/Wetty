@@ -140,11 +140,13 @@ private fun WettyApp(store: ProfileStore, activity: MainActivity, draft: Onboard
         LocalWettyMotion provides (profile?.preferences?.animateWetty ?: true)
     ) {
         MaterialTheme(colorScheme = lightColorScheme(primary = Berry, onSurface = Plum, surface = palette.backdrop[1])) {
-            Box(
-                Modifier.fillMaxSize().roseBackdrop(palette).safeDrawingPadding().imePadding(),
-                contentAlignment = Alignment.Center
-            ) {
-                Setup(store, profile, draft, transfer, onProfileChange = { profile = it })
+            CompositionLocalProvider(LocalIndication provides RoseIndication) {
+                Box(
+                    Modifier.fillMaxSize().roseBackdrop(palette).safeDrawingPadding().imePadding(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Setup(store, profile, draft, transfer, onProfileChange = { profile = it })
+                }
             }
         }
     }

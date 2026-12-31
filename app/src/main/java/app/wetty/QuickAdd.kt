@@ -1,6 +1,9 @@
 package app.wetty
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.MutableTransitionState
@@ -34,6 +37,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
 
+private enum class QuickPage { Tiles, Settings, Period, Entry }
+
 @Composable
 internal fun BoxScope.QuickAddHost(
     adding: Boolean,
@@ -64,7 +69,8 @@ internal fun BoxScope.QuickAddHost(
     AnimatedVisibility(visible = adding, enter = fadeIn(tween(150)), exit = fadeOut(tween(110))) {
         Box(
             Modifier.fillMaxSize().background(Plum.copy(alpha = .23f))
-                .clickable(enabled = enabled && adding, onClickLabel = "Закрыть панель добавления", onClick = onClose)
+                .clickable(interactionSource = null, indication = null, enabled = enabled && adding,
+                    onClickLabel = "Закрыть панель добавления", onClick = onClose)
         )
     }
     AnimatedVisibility(
@@ -87,12 +93,22 @@ internal fun BoxScope.QuickAddHost(
             outgoingPeriod = period
             outgoingSettings = configuring
         }
-        val title = when {
-            configuring -> "Настройка плиток"
-            period != null -> QuickItem.Period.title
-            else -> draft?.category?.title ?: "Быстрые отметки"
+        val page = when {
+            configuring -> QuickPage.Settings
+            period != null -> QuickPage.Period
+            draft != null -> QuickPage.Entry
+            else -> QuickPage.Tiles
         }
+        val title = when (page) {
+            QuickPage.Settings -> "Настройка плиток"
+            QuickPage.Period -> QuickItem.Period.title
+            QuickPage.Entry -> checkNotNull(draft).category.title
+            QuickPage.Tiles -> "Быстрые отметки"
+        }
+        val read = rememberRead(store, selected) { store.observeDiary(selected) }
+        val layout = rememberRead(store) { store.quickLayout }
         val scroll = key(title) { rememberScrollState() }
+        val travel = with(LocalDensity.current) { 14.dp.roundToPx() }
         val threshold = with(LocalDensity.current) { 64.dp.toPx() }
         var pull by remember(title) { mutableFloatStateOf(0f) }
         LaunchedEffect(adding) { if (adding) pull = 0f }
@@ -156,21 +172,41 @@ internal fun BoxScope.QuickAddHost(
                         }
                     }
                     key(selected) {
-                        when {
-                            configuring -> QuickSettingsEditor(store, enabled && adding, diary) {
-                                diary.configureQuick(false)
+                        AnimatedContent(
+                            targetState = page,
+                            transitionSpec = {
+                                val enter = fadeIn(tween(190)) +
+                                    slideInVertically(tween(230, easing = FastOutSlowInEasing)) { travel }
+                                (enter togetherWith fadeOut(tween(145))).using(
+                                    SizeTransform { _, _ -> tween(240, easing = FastOutSlowInEasing) }
+                                )
+                            },
+                            label = "Плитки и быстрая отметка"
+                        ) { shown ->
+                            val current = page == shown
+                            val interactive = enabled && adding && current
+                            val visibility = if (current) Modifier else Modifier.clearAndSetSemantics { hideFromAccessibility() }
+                            Column(visibility.fillMaxWidth()) {
+                                when (shown) {
+                                    QuickPage.Settings -> QuickSettingsEditor(store, interactive, diary) {
+                                        diary.configureQuick(false)
+                                    }
+                                    QuickPage.Period -> if (period != null) Column(
+                                        Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        PeriodFields(
+                                            period.original, period.period, periods, today, saving = !interactive,
+                                            chooseEnd = false, onClose = onClose, onSave = onPeriodChange, inlinePanel = true
+                                        ) { period.period = it }
+                                    }
+                                    QuickPage.Tiles, QuickPage.Entry -> QuickFields(
+                                        store, diary, selected, today, interactive,
+                                        if (shown == QuickPage.Tiles) null else draft, read, layout,
+                                        onConfigure = { diary.configureQuick(true) },
+                                        onMark = { diary.beginQuickPeriod(selected, periods) }, onClose = onClose
+                                    )
+                                }
                             }
-                            period != null -> Column(
-                                Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                PeriodFields(
-                                    period.original, period.period, periods, today, saving = !enabled || !adding,
-                                    chooseEnd = false, onClose = onClose, onSave = onPeriodChange, inlinePanel = true
-                                ) { period.period = it }
-                            }
-                            else -> QuickFields(store, diary, selected, today, enabled && adding, draft,
-                                onConfigure = { diary.configureQuick(true) },
-                                onMark = { diary.beginQuickPeriod(selected, periods) }, onClose = onClose)
                         }
                     }
                 }
