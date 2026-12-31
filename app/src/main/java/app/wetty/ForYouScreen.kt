@@ -25,6 +25,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -49,7 +50,7 @@ internal fun ForYouScreen(
     openDiary: (LocalDate) -> Unit
 ) {
     val windows = remember(periods, today) { periods.observationWindows(today).takeLast(recentObservationCycles) }
-    val read = rememberRead(store, windows) { store.observeForYou(windows) }
+    val read = rememberRead(store, windows, today) { store.observeForYou(windows, today) }
     val loadFailed = read.failed
     var bookmarkFailed by remember { mutableStateOf(false) }
     var writing by remember { mutableStateOf(false) }
@@ -172,7 +173,7 @@ internal fun ForYouScreen(
                             content?.observation?.let { observation ->
                                 item("observation") { InsightCard(observation, viewport) { evidence = observation.symptom } }
                             }
-                            if (content?.observationUnavailable == true) {
+                            if (content?.recordsUnavailable == true) {
                                 item("unavailable") { EditorialText("Не удалось прочитать некоторые отметки дневника.", 14) }
                             }
                             item("heading") {
@@ -182,16 +183,18 @@ internal fun ForYouScreen(
                                 )
                             }
                         }
-                        val articles = when (section) {
-                            LibraryTab.Featured -> Article.entries.take(2)
-                            LibraryTab.Articles -> Article.entries
+                        val picks = when (section) {
+                            LibraryTab.Featured -> content?.picks ?: readingPicks(today) { null }
+                            LibraryTab.Articles -> Article.entries.map { ReadingPick(it) }
                             LibraryTab.Saved -> Article.entries.filter { it.id in content?.bookmarks.orEmpty() }
+                                .map { ReadingPick(it) }
                         }
-                        items(articles, key = { it.id }) { item ->
-                            ArticleRow(item, item.id in content?.bookmarks.orEmpty(), canBookmark,
+                        items(picks, key = { it.article.id }) { pick ->
+                            val item = pick.article
+                            ArticleRow(pick, item.id in content?.bookmarks.orEmpty(), canBookmark,
                                 open = { article = item }, toggle = { toggle(item) })
                         }
-                        if (section == LibraryTab.Saved && articles.isEmpty() && !loadFailed) {
+                        if (section == LibraryTab.Saved && picks.isEmpty() && !loadFailed) {
                             item("empty") {
                                 Box(Modifier.fillMaxWidth().roseFramedGlass().padding(16.dp)) {
                                     EditorialText(
@@ -218,20 +221,27 @@ internal fun ForYouScreen(
 }
 
 @Composable
-private fun ArticleRow(article: Article, saved: Boolean, canBookmark: Boolean, open: () -> Unit, toggle: () -> Unit) {
+private fun ArticleRow(pick: ReadingPick, saved: Boolean, canBookmark: Boolean, open: () -> Unit, toggle: () -> Unit) {
+    val article = pick.article
     Row(
         Modifier.fillMaxWidth().roseFramedGlass().padding(horizontal = 7.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(
-            Modifier.weight(1f).clip(Capsule).clickable(role = Role.Button, onClick = open)
+            Modifier.weight(1f).clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp)).clickable(role = Role.Button, onClick = open)
                 .padding(start = 4.dp, top = 2.dp, bottom = 2.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            ArticleCover(article, Modifier.size(70.dp))
+            if (LocalDensity.current.fontScale < 1.3f) {
+                ArticleCover(article, Modifier.size(70.dp))
+            }
             Column(Modifier.weight(1f)) {
                 EditorialText(article.title, 18, bold = true)
+                if (pick.reason != null && pick.date != null) {
+                    EditorialText("По отметке «${pick.reason}» · ${pick.date.format(fullDate)}",
+                        14, Modifier.padding(top = 4.dp))
+                }
                 Row(
                     Modifier.padding(top = 2.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),

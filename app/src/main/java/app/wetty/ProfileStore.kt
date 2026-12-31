@@ -258,19 +258,31 @@ class ProfileStore internal constructor(private val app: Application) {
         return claimed
     }
 
-    internal fun observeForYou(windows: List<List<LocalDate>>) = store.data.map { prefs ->
+    internal fun observeForYou(windows: List<List<LocalDate>>, today: LocalDate) = store.data.map { prefs ->
         val bookmarks = prefs[savedArticles].orEmpty()
-        try {
+        var unavailable = false
+        val observation = try {
             val symptoms = buildMap {
                 for (date in windows.flatten()) {
                     val raw = prefs[diaryKey(date)] ?: continue
                     put(date, DiaryCodec.decode(raw, setOf(DiaryCategory.Symptoms)).recordedSymptoms)
                 }
             }
-            ForYouData(findObservation(windows, symptoms), bookmarks)
+            findObservation(windows, symptoms)
         } catch (_: IOException) {
-            ForYouData(null, bookmarks, observationUnavailable = true)
+            unavailable = true
+            null
         }
+        val categories = setOf(DiaryCategory.Symptoms, DiaryCategory.Mood)
+        val picks = readingPicks(today) { date ->
+            try {
+                prefs[diaryKey(date)]?.let { DiaryCodec.decode(it, categories) }
+            } catch (_: IOException) {
+                unavailable = true
+                null
+            }
+        }
+        ForYouData(observation, bookmarks, picks, unavailable)
     }.distinctUntilChanged().flowOn(Dispatchers.Default)
 
     internal suspend fun toggleArticleSaved(article: Article) {
@@ -335,5 +347,6 @@ class ProfileStore internal constructor(private val app: Application) {
 internal data class ForYouData(
     val observation: CycleObservation?,
     val bookmarks: Set<String>,
-    val observationUnavailable: Boolean = false
+    val picks: List<ReadingPick>,
+    val recordsUnavailable: Boolean
 )
