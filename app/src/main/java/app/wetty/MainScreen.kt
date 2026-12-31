@@ -142,10 +142,7 @@ internal fun MainScreen(
                     adding, quickDate, today, store, diary, !saving,
                     backgroundBlocked = modalOpen || editor != null,
                     onClose = ::closeQuick,
-                    onMark = {
-                        adding = false
-                        editPeriod(LocalDate.ofEpochDay(quickDay))
-                    }
+                    periods = profile.periods, onPeriodChange = onPeriodChange
                 ) {
                     val settingsPage = settings
                     if (settingsPage != null) {

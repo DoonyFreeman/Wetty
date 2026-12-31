@@ -19,6 +19,7 @@ internal fun QuickFields(
     today: LocalDate,
     enabled: Boolean,
     draft: DiaryViewModel.QuickDraft?,
+    onConfigure: () -> Unit,
     onMark: () -> Unit,
     onClose: () -> Unit
 ) {
@@ -48,7 +49,7 @@ internal fun QuickFields(
         }
         original == null || (draft == null && layout.loading) -> CircularProgressIndicator()
         draft == null -> {
-            QuickSettingsButton(store, ready, "Настроить")
+            TextButton(enabled = ready, onClick = onConfigure) { Label("Настроить", 15, true, Berry) }
             QuickTiles(layout.data?.visible.orEmpty(), editable) { item ->
                 if (item.category == null) onMark()
                 else diary.beginQuick(date, item.category, original)

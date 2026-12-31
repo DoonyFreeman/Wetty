@@ -44,7 +44,8 @@ internal fun BoxScope.QuickAddHost(
     enabled: Boolean,
     backgroundBlocked: Boolean,
     onClose: () -> Unit,
-    onMark: () -> Unit,
+    periods: List<Period>,
+    onPeriodChange: (Period?, Period?, () -> Unit, () -> Unit) -> Unit,
     content: @Composable () -> Unit
 ) {
     val panel = remember { MutableTransitionState(false) }
@@ -63,7 +64,7 @@ internal fun BoxScope.QuickAddHost(
     AnimatedVisibility(visible = adding, enter = fadeIn(tween(150)), exit = fadeOut(tween(110))) {
         Box(
             Modifier.fillMaxSize().background(Plum.copy(alpha = .23f))
-                .clickable(enabled = adding, onClickLabel = "Закрыть панель добавления", onClick = onClose)
+                .clickable(enabled = enabled && adding, onClickLabel = "Закрыть панель добавления", onClick = onClose)
         )
     }
     AnimatedVisibility(
@@ -77,11 +78,23 @@ internal fun BoxScope.QuickAddHost(
         // Keep the outgoing content stable while the panel and Wetty retreat.
         var outgoing by remember { mutableStateOf<DiaryViewModel.QuickDraft?>(null) }
         val draft = if (adding) diary.quickDraft?.takeIf { it.date == selected } else outgoing
-        SideEffect { outgoing = draft }
-        val category = draft?.category
-        val scroll = key(category) { rememberScrollState() }
+        var outgoingPeriod by remember { mutableStateOf<DiaryViewModel.QuickPeriod?>(null) }
+        val period = if (adding) diary.quickPeriod else outgoingPeriod
+        var outgoingSettings by remember { mutableStateOf(false) }
+        val configuring = if (adding) diary.configuring else outgoingSettings
+        SideEffect {
+            outgoing = draft
+            outgoingPeriod = period
+            outgoingSettings = configuring
+        }
+        val title = when {
+            configuring -> "Настройка плиток"
+            period != null -> QuickItem.Period.title
+            else -> draft?.category?.title ?: "Быстрые отметки"
+        }
+        val scroll = key(title) { rememberScrollState() }
         val threshold = with(LocalDensity.current) { 64.dp.toPx() }
-        var pull by remember(category) { mutableFloatStateOf(0f) }
+        var pull by remember(title) { mutableFloatStateOf(0f) }
         LaunchedEffect(adding) { if (adding) pull = 0f }
         val drag = rememberDraggableState { delta -> pull = (pull + delta).coerceAtLeast(0f) }
         Column(
@@ -123,7 +136,7 @@ internal fun BoxScope.QuickAddHost(
                 ) {
                     Column(Modifier.fillMaxWidth().draggable(
                         state = drag, orientation = Orientation.Vertical,
-                        enabled = adding && !diary.saving && diary.pending == null,
+                        enabled = enabled && adding && !diary.saving && diary.pending == null,
                         onDragStopped = {
                             if (pull >= threshold) onClose() else pull = 0f
                         }
@@ -132,7 +145,7 @@ internal fun BoxScope.QuickAddHost(
                             .background(Plum.copy(.22f), Capsule))
                         Column(Modifier.fillMaxWidth(.71f).padding(start = 8.dp, top = 5.dp, bottom = 10.dp)) {
                             Text(
-                                category?.title ?: "Быстрые отметки", Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite }, color = Plum,
+                                title, Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite }, color = Plum,
                                 fontFamily = Nunito, fontWeight = FontWeight.Black,
                                 fontSize = 21.sp, lineHeight = 25.sp
                             )
@@ -143,8 +156,22 @@ internal fun BoxScope.QuickAddHost(
                         }
                     }
                     key(selected) {
-                        QuickFields(store, diary, selected, today, enabled && adding,
-                            draft, onMark, onClose)
+                        when {
+                            configuring -> QuickSettingsEditor(store, enabled && adding, diary) {
+                                diary.configureQuick(false)
+                            }
+                            period != null -> Column(
+                                Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                PeriodFields(
+                                    period.original, period.period, periods, today, saving = !enabled || !adding,
+                                    chooseEnd = false, onClose = onClose, onSave = onPeriodChange, inlinePanel = true
+                                ) { period.period = it }
+                            }
+                            else -> QuickFields(store, diary, selected, today, enabled && adding, draft,
+                                onConfigure = { diary.configureQuick(true) },
+                                onMark = { diary.beginQuickPeriod(selected, periods) }, onClose = onClose)
+                        }
                     }
                 }
                 if (showPeek) WettyLayer(layers.getOrNull(1), R.drawable.wetty_peek_in_static_front, peek)

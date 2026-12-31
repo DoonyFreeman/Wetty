@@ -112,4 +112,23 @@ class QuickDraftTest {
         assertNull(diary.pending)
         assertNull(diary.quickDraft?.copy(entry = day.with(meds, List(24) { "А" }))?.result())
     }
+
+    @Test fun periodTileEditsTheContainingPeriodAndDismissDropsItsDraft() {
+        val diary = DiaryViewModel()
+        val saved = Period(date.minusDays(3), date)
+        diary.beginQuickPeriod(date.minusDays(1), listOf(saved))
+        val draft = requireNotNull(diary.quickPeriod)
+        assertEquals(saved, draft.original)
+        draft.period = saved.copy(end = null)
+        diary.beginQuick(date, DiaryCategory.Note, DayEntry())
+        assertNull(diary.quickDraft)
+        diary.dismissEditors()
+        assertNull(diary.quickPeriod)
+        diary.beginQuickPeriod(date, listOf(saved))
+        assertEquals(saved, diary.quickPeriod?.period)
+        diary.dismissEditors()
+        diary.beginQuickPeriod(date.plusDays(5), listOf(saved))
+        assertNull(diary.quickPeriod?.original)
+        assertEquals(Period(date.plusDays(5)), diary.quickPeriod?.period)
+    }
 }

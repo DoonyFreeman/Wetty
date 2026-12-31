@@ -43,11 +43,51 @@ internal class DiaryViewModel : ViewModel() {
         }
     }
 
+    class QuickPeriod(val original: Period?, start: LocalDate) {
+        var period by mutableStateOf(original ?: Period(start))
+    }
+
+    var quickPeriod by mutableStateOf<QuickPeriod?>(null)
+        private set
+
+    var configuring by mutableStateOf(false)
+        private set
+    var layoutFailed by mutableStateOf(false)
+        private set
+
+    fun configureQuick(open: Boolean) {
+        if (quickDraft != null || quickPeriod != null || saving || pending != null) return
+        configuring = open
+        layoutFailed = false
+    }
+
+    fun saveQuickLayout(store: ProfileStore, layout: QuickLayout) {
+        if (!configuring || saving) return
+        saving = true
+        layoutFailed = false
+        viewModelScope.launch {
+            try {
+                store.saveQuickLayout(layout)
+                configuring = false
+            } catch (_: IOException) {
+                layoutFailed = true
+            } finally {
+                saving = false
+            }
+        }
+    }
+
+    fun beginQuickPeriod(date: LocalDate, periods: List<Period>) {
+        if (configuring || quickDraft != null || quickPeriod != null || saving || pending != null) return
+        val start = periods.periodEditorDate(date)
+        quickPeriod = QuickPeriod(periods.firstOrNull { it.start == start }, start)
+    }
+
     var quickDraft by mutableStateOf<QuickDraft?>(null)
         private set
 
     fun beginQuick(date: LocalDate, category: DiaryCategory, entry: DayEntry) {
-        if (quickDraft != null || saving || pending != null) return
+        if (configuring || quickDraft != null || quickPeriod != null || saving || pending != null) return
         quickDraft = QuickDraft(date, category, entry)
     }
 
@@ -91,6 +131,9 @@ internal class DiaryViewModel : ViewModel() {
     }
 
     fun dismissEditors() {
+        configuring = false
+        layoutFailed = false
+        quickPeriod = null
         quickDraft = null
         editor = null
         intimacyEditor = null

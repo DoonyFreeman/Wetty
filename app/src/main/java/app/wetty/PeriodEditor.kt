@@ -32,19 +32,6 @@ internal fun PeriodEditor(
     val original = remember { periods.firstOrNull { !addingNew && it.start == date } }
     var startDay by rememberSaveable { mutableLongStateOf(date.toEpochDay()) }
     var endDay by rememberSaveable { mutableStateOf((original?.end ?: suggestedEnd)?.toEpochDay()) }
-    var choosingEnd by rememberSaveable { mutableStateOf(chooseEnd) }
-    var delete by rememberSaveable { mutableStateOf(false) }
-    var failed by remember { mutableStateOf(false) }
-    val start = LocalDate.ofEpochDay(startDay)
-    val end = endDay?.let(LocalDate::ofEpochDay)
-    val period = Period(start, end)
-    val validation = periods.periodError(period, original, today)
-
-    fun save(replacement: Period?) {
-        failed = false
-        onSave(original, replacement, { failed = true }, onClose)
-    }
-
     Dialog(
         onDismissRequest = { if (!saving) onClose() },
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -55,49 +42,91 @@ internal fun PeriodEditor(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Label(if (original == null) "Отметить месячные" else "Изменить даты", 25, true)
-            Spacer(Modifier.height(8.dp))
-            RoseSegments(
-                options = listOf("Начало", "Конец"),
-                selected = if (choosingEnd) 1 else 0,
-                enabled = !saving,
-                onSelect = { choosingEnd = it == 1 }
-            )
-            Spacer(Modifier.height(8.dp))
-            Label(
-                if (!choosingEnd) start.format(fullDate)
-                else end?.format(fullDate) ?: "Конец можно указать позже",
-                16, true
-            )
-            key(choosingEnd) {
-                DateGrid(
-                    today, if (choosingEnd) end else start, enabled = !saving,
-                    modifier = Modifier.fillMaxWidth(), initialDate = if (choosingEnd) end ?: start else start
-                ) { day ->
-                    failed = false
-                    if (choosingEnd) endDay = day.toEpochDay() else startDay = day.toEpochDay()
-                }
+            PeriodFields(
+                original, Period(LocalDate.ofEpochDay(startDay), endDay?.let(LocalDate::ofEpochDay)),
+                periods, today, saving, chooseEnd, onClose, onSave
+            ) {
+                startDay = it.start.toEpochDay()
+                endDay = it.end?.toEpochDay()
             }
-            if (choosingEnd && end != null) {
-                TextButton(onClick = { endDay = null; failed = false }, enabled = !saving) { Label("Убрать конец", 15) }
-            }
-            val message = validation ?: if (failed) "Не удалось сохранить даты. Попробуй ещё раз." else null
-            if (message != null) {
-                Box(Modifier.padding(8.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
-                    Label(message, 15, true, Berry)
-                }
-            }
-            RoseButton(
-                "Сохранить",
-                Modifier.fillMaxWidth(.88f).padding(top = 12.dp),
-                enabled = !saving && validation == null,
-                onClick = { save(period) }
-            )
-            Row(horizontalArrangement = Arrangement.Center) {
-                TextButton(onClick = onClose, enabled = !saving) { Label("Отмена", 15) }
-                if (original != null) {
-                    TextButton(onClick = { delete = true }, enabled = !saving) { Label("Удалить запись", 15, true, Berry) }
-                }
-            }
+        }
+    }
+}
+
+@Composable
+internal fun PeriodFields(
+    original: Period?,
+    period: Period,
+    periods: List<Period>,
+    today: LocalDate,
+    saving: Boolean,
+    chooseEnd: Boolean,
+    onClose: () -> Unit,
+    onSave: (Period?, Period?, () -> Unit, () -> Unit) -> Unit,
+    inlinePanel: Boolean = false,
+    onChange: (Period) -> Unit
+) {
+    var choosingEnd by rememberSaveable { mutableStateOf(chooseEnd) }
+    var delete by rememberSaveable { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    val start = period.start
+    val end = period.end
+    val validation = periods.periodError(period, original, today)
+
+    fun save(replacement: Period?) {
+        failed = false
+        onSave(original, replacement, { failed = true }, onClose)
+    }
+
+    if (inlinePanel && delete) {
+        Label("Удалить запись о месячных?", 18, true)
+        Label("Длина соседних циклов пересчитается. Дневник сохранится.", 15)
+        if (failed) Label("Не удалось удалить запись. Попробуй ещё раз.", 15, true, Berry)
+        TextButton(enabled = !saving, onClick = { save(null) }) { Label("Удалить", 16, true, Berry) }
+        TextButton(enabled = !saving, onClick = { delete = false; failed = false }) { Label("Отмена", 16) }
+        return
+    }
+    Spacer(Modifier.height(8.dp))
+    RoseSegments(
+        options = listOf("Начало", "Конец"),
+        selected = if (choosingEnd) 1 else 0,
+        enabled = !saving,
+        onSelect = { choosingEnd = it == 1 }
+    )
+    Spacer(Modifier.height(8.dp))
+    Label(
+        if (!choosingEnd) start.format(fullDate)
+        else end?.format(fullDate) ?: "Конец можно указать позже",
+        16, true
+    )
+    key(choosingEnd) {
+        DateGrid(
+            today, if (choosingEnd) end else start, enabled = !saving,
+            modifier = Modifier.fillMaxWidth(), initialDate = if (choosingEnd) end ?: start else start
+        ) { day ->
+            failed = false
+            onChange(if (choosingEnd) period.copy(end = day) else period.copy(start = day))
+        }
+    }
+    if (choosingEnd && end != null) {
+        TextButton(onClick = { onChange(period.copy(end = null)); failed = false }, enabled = !saving) { Label("Убрать конец", 15) }
+    }
+    val message = validation ?: if (failed) "Не удалось сохранить даты. Попробуй ещё раз." else null
+    if (message != null) {
+        Box(Modifier.padding(8.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
+            Label(message, 15, true, Berry)
+        }
+    }
+    RoseButton(
+        "Сохранить",
+        Modifier.fillMaxWidth(.88f).padding(top = 12.dp),
+        enabled = !saving && validation == null && (!inlinePanel || original != period),
+        onClick = { save(period) }
+    )
+    FlowRow(horizontalArrangement = Arrangement.Center) {
+        TextButton(onClick = onClose, enabled = !saving) { Label("Отмена", 15) }
+        if (original != null) {
+            TextButton(onClick = { failed = false; delete = true }, enabled = !saving) { Label("Удалить запись", 15, true, Berry) }
         }
     }
     if (delete) {
