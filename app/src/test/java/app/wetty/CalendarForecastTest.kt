@@ -107,4 +107,47 @@ class CalendarForecastTest {
         assertNull(regular.calendarForecast(leapDay.plusDays(1)))
     }
 
+    @Test fun explainsEveryUnavailableStateUsingTheForecastRules() {
+        fun reason(periods: List<Period>, today: LocalDate) =
+            periods.calendarForecastResult(today) as CalendarForecastResult.Unavailable
+        val today = lastStart.plusDays(10)
+        assertEquals(CalendarForecastResult.Unavailable.MoreStarts, reason(emptyList(), today))
+        assertEquals(CalendarForecastResult.Unavailable.MoreStarts, reason(history.drop(1), today))
+        assertEquals(CalendarForecastResult.Unavailable.CurrentEnd,
+            reason(history.dropLast(1) + history.last().copy(end = null), today))
+        assertEquals(CalendarForecastResult.Unavailable.FutureEnd,
+            reason(history.dropLast(1) + history.last().copy(end = today.plusDays(1)), today))
+        val missingEnds = history.mapIndexed { i, period -> if (i < 2) period.copy(end = null) else period }
+        assertEquals(CalendarForecastResult.Unavailable.MoreEnds, reason(missingEnds, today))
+        assertEquals(CalendarForecastResult.Unavailable.BleedingDuration,
+            reason(history.map { it.copy(end = it.start.plusDays(7)) }, today))
+        assertEquals(CalendarForecastResult.Unavailable.Expired,
+            reason(history, lastStart.plusDays(30)))
+        val short = history.mapIndexed { i, period ->
+            if (i == 0) Period(history[1].start.minusDays(20), history[1].start.minusDays(16)) else period
+        }
+        assertEquals(CalendarForecastResult.Unavailable.CycleLength, reason(short, today))
+        val varied = listOf(88L, 53L, 28L, 0L).map { offset ->
+            val start = lastStart.minusDays(offset)
+            Period(start, start.plusDays(4))
+        }
+        assertEquals(CalendarForecastResult.Unavailable.CycleVariation, reason(varied, today))
+        assertEquals(history.calendarForecast(today),
+            (history.calendarForecastResult(today) as CalendarForecastResult.Available).forecast)
+    }
+
+    @Test fun explanationsUseTheSameRecentWindowAndDoNotCountMissingEnds() {
+        val today = lastStart.plusDays(10)
+        val regular = (6L downTo 0L).map { offset ->
+            val start = lastStart.minusDays(offset * 28)
+            Period(start, start.plusDays(4))
+        }
+        val old = regular.first().start.minusDays(60)
+        assertEquals(regular.calendarForecastResult(today),
+            (listOf(Period(old, old.plusDays(10))) + regular).calendarForecastResult(today))
+        val missingOne = history.mapIndexed { i, period -> if (i == 0) period.copy(end = null) else period }
+        assertTrue(missingOne.calendarForecastResult(today) is CalendarForecastResult.Available)
+        assertTrue(missingOne.forecastUnavailable(today).isEmpty())
+    }
+
 }

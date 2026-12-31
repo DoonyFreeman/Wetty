@@ -58,6 +58,9 @@ internal fun Today(
     }
     val lastStart = profile.lastStart
     val starts = remember(profile.periods) { profile.periods.mapTo(mutableSetOf()) { it.start } }
+    val unavailable = remember(profile.periods, today, forecast, profile.preferences.calendarForecast) {
+        if (profile.preferences.calendarForecast && forecast == null) profile.periods.forecastUnavailable(today) else ""
+    }
     val dial = remember(profile.periods, selected, today, forecast) {
         profile.todayDial(selected, today, forecast)
     }
@@ -155,7 +158,7 @@ internal fun Today(
             }
         }
         if (selected == today && profile.preferences.calendarForecast) {
-            TodayForecastCard(forecast, today, enabled = !saving, onOpenForecast = onOpenCalendar)
+            TodayForecastCard(forecast, unavailable, today, enabled = !saving, onOpenForecast = onOpenCalendar)
         }
         if (selected == today && lastStart != null) {
             Column(
@@ -174,6 +177,7 @@ internal fun Today(
             store, selected, today, cycleDay, dial.date, dial.window,
             forecastEnabled = profile.preferences.calendarForecast,
             hasForecast = forecast != null,
+            forecastUnavailableText = unavailable,
             onSelectDate = onSelectDate,
             onClose = {
                 showCycleDetails = false

@@ -31,6 +31,7 @@ internal fun CycleDayDialog(
     window: CycleDialWindow?,
     forecastEnabled: Boolean,
     hasForecast: Boolean,
+    forecastUnavailableText: String,
     onSelectDate: (LocalDate) -> Unit,
     onClose: () -> Unit,
     onOpenDiary: () -> Unit
@@ -65,7 +66,7 @@ internal fun CycleDayDialog(
             }
             cycleDate.title(date)?.let { EditorialText(it, 17, bold = true) }
             when {
-                forecastEnabled && !hasForecast -> EditorialText(forecastUnavailable, 14)
+                forecastEnabled && !hasForecast -> EditorialText(forecastUnavailableText, 14)
                 hasForecast -> EditorialText(
                     "Для прогноза учитывается длина недавних циклов. $forecastNotice", 14
                 )

@@ -68,7 +68,7 @@ internal fun CalendarMonth(
             }
         } else if (profile.preferences.calendarForecast && forecast == null && month == YearMonth.from(today)) {
             Box(Modifier.padding(horizontal = 8.dp)) {
-                Label(forecastUnavailable, 14)
+                Label(profile.periods.forecastUnavailable(today), 14)
             }
         }
     }

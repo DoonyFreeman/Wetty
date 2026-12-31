@@ -14,6 +14,7 @@ import java.time.LocalDate
 @Composable
 internal fun TodayForecastCard(
     forecast: CalendarForecast?,
+    unavailable: String,
     today: LocalDate,
     enabled: Boolean,
     onOpenForecast: (LocalDate) -> Unit
@@ -24,7 +25,7 @@ internal fun TodayForecastCard(
     ) {
         Box(Modifier.semantics { heading() }) { Label("Прогноз цикла", 21, true) }
         if (forecast == null) {
-            Label(forecastUnavailable, 14)
+            Label(unavailable, 14)
         } else {
             ForecastDates(CalendarBand.Predicted, CalendarEstimate.Period.title, forecast.period, enabled, onOpenForecast)
             forecast.fertile?.let { range ->
