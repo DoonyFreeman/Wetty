@@ -56,6 +56,22 @@ internal data class DayEntry(
     val unrecognizedSymptoms: List<String>
         get() = this[DiaryCategory.Symptoms].filter { label -> DiarySymptom.entries.none { it.title == label } }
 
+    fun withCustomSymptom(input: String): DayEntry? {
+        val label = input.symptomLabel()
+        if (label.isBlank() || label.length > 60 || label.any { it.isISOControl() || it.category == CharCategory.FORMAT }) return null
+        if (DiarySymptom.entries.any { it.title.equals(label, ignoreCase = true) }) return null
+        val custom = unrecognizedSymptoms
+        if (custom.size >= 24 || custom.any { it.symptomLabel().equals(label, ignoreCase = true) }) return null
+        return with(DiaryCategory.Symptoms, this[DiaryCategory.Symptoms] + label)
+    }
+
+    fun withoutCustomSymptom(index: Int): DayEntry {
+        var current = 0
+        return with(DiaryCategory.Symptoms, this[DiaryCategory.Symptoms].filterNot { label ->
+            DiarySymptom.entries.none { it.title == label } && current++ == index
+        })
+    }
+
     fun withSymptom(symptom: DiarySymptom, mark: SymptomMark?): DayEntry =
         with(DiaryCategory.Symptoms, this[DiaryCategory.Symptoms].filterNot { it == symptom.title })
             .copy(symptomMarks = if (mark == null) symptomMarks - symptom else symptomMarks + (symptom to mark))
@@ -95,3 +111,6 @@ internal data class DayEntry(
 
     fun withMood(mood: String?): DayEntry = with(DiaryCategory.Mood, listOfNotNull(mood))
 }
+
+private val symptomWhitespace = Regex("[\\s\\p{Z}]+")
+private fun String.symptomLabel() = trim().replace(symptomWhitespace, " ")

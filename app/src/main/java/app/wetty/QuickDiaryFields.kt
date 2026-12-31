@@ -112,4 +112,10 @@ private fun QuickSymptoms(draft: DiaryViewModel.QuickDraft, enabled: Boolean, di
     for ((name, mark) in marks) {
         if (details || mark != SymptomMark.Present) Label("${name.title} · ${mark.label}", 14)
     }
+    CustomSymptoms(draft.entry, enabled, diary::changeQuick)
+    if (draft.entry.unrecognizedSymptoms.size < 24) {
+        CustomSymptomField(draft.entry, draft.text, enabled) { text ->
+            diary.updateQuick { it.copy(text = text) }
+        }
+    }
 }

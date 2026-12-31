@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
@@ -78,5 +80,33 @@ internal fun SymptomEditorDialog(
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Label("Отмена", 16) } }
+    )
+}
+
+@Composable
+internal fun CustomSymptoms(day: DayEntry, enabled: Boolean, onChange: (DayEntry) -> Unit) {
+    val labels = day.unrecognizedSymptoms
+    if (labels.isEmpty()) return
+    Label("Свои симптомы · нажми, чтобы убрать", 14)
+    DiaryChoices(labels.indices.toList(), enabled, { true }, { labels[it] }) {
+        onChange(day.withoutCustomSymptom(it))
+    }
+    if (labels.size >= 24) Label("До 24 своих симптомов на день", 14)
+}
+
+@Composable
+internal fun CustomSymptomField(day: DayEntry, text: String, enabled: Boolean, onChange: (String) -> Unit) {
+    val invalid = text.isNotBlank() && day.withCustomSymptom(text) == null
+    OutlinedTextField(
+        value = text, enabled = enabled, modifier = Modifier.fillMaxWidth(),
+        onValueChange = { if (it.length <= 120) onChange(it) },
+        label = { Label("Свой симптом", 14) }, singleLine = true, isError = invalid,
+        supportingText = {
+            Label(when {
+                text.trim().length > 60 -> "Сократи название до 60 символов"
+                invalid -> "Проверь название. Возможно, такой симптом уже есть в списке."
+                else -> "Только за этот день · до 60 символов"
+            }, 13)
+        }
     )
 }

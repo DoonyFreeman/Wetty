@@ -107,4 +107,12 @@ class CycleReportTest {
         assertNull(report.from)
         assertFalse(report.hasData)
     }
+
+    @Test fun ownSymptomsRequireDiarySectionInReport() {
+        val diary = mapOf(today to requireNotNull(DayEntry().withCustomSymptom("Личная отметка")))
+        fun rows(sections: Set<ReportSection>) =
+            CycleReport.build(AnalyticsRange.All, today, sections, emptyList(), diary).blocks.flatMap { it.rows }
+        assertTrue(rows(ReportSection.entries.toSet() - ReportSection.Diary).isEmpty())
+        assertEquals(listOf("26.12.2026 · Симптомы\nЛичная отметка"), rows(setOf(ReportSection.Diary)))
+    }
 }

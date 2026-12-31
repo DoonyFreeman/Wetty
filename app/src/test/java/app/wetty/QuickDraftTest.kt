@@ -131,4 +131,28 @@ class QuickDraftTest {
         assertNull(diary.quickPeriod?.original)
         assertEquals(Period(date.plusDays(5)), diary.quickPeriod?.period)
     }
+
+    @Test fun customSymptomLimitDoesNotBlockRemovingAnOldMark() {
+        val full = DayEntry(mapOf(DiaryCategory.Symptoms to List(24) { "Вариант $it" }))
+        assertNull(full.withCustomSymptom("Ещё один"))
+        assertNull(DayEntry().withCustomSymptom("\u200B"))
+        assertNotNull(full.withoutCustomSymptom(0).withCustomSymptom("Ещё один"))
+    }
+
+    @Test fun ownSymptomsPreserveLegacyMarksAndRejectDuplicates() {
+        val category = DiaryCategory.Symptoms
+        val old = DayEntry(mapOf(category to listOf("Боль", "Старый симптом")))
+            .withSymptom(DiarySymptom.Fatigue, SymptomMark.Absent)
+        fun draft(text: String) = DiaryViewModel.QuickDraft(date, category, old, text).result()
+        assertEquals(old, draft("   "))
+        for (invalid in listOf(" боль ", "УСталость", "старый   симптом", "а".repeat(61))) {
+            assertNull(draft(invalid))
+        }
+        val added = requireNotNull(draft("  Мой   симптом "))
+        assertEquals(listOf("Старый симптом", "Мой симптом"), added.unrecognizedSymptoms)
+        assertEquals(old.recordedSymptoms, added.recordedSymptoms)
+        assertEquals(old, added.withoutCustomSymptom(1))
+        assertEquals(added, DiaryCodec.decode(DiaryCodec.encode(added)))
+        assertEquals(readingPicks(date) { old }, readingPicks(date) { added })
+    }
 }

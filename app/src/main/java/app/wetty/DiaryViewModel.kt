@@ -28,6 +28,9 @@ internal class DiaryViewModel : ViewModel() {
     ) {
         // Keep partial decimal input intact. An invalid field must block the whole save.
         fun result(): DayEntry? {
+            if (category == DiaryCategory.Symptoms) {
+                return if (text.isBlank()) entry else entry.withCustomSymptom(text)
+            }
             if (category == DiaryCategory.Note) {
                 return entry.with(category, listOfNotNull(text.trim().ifEmpty { null }))
             }

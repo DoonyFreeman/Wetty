@@ -284,4 +284,11 @@ class WettyBackupTest {
             readWettyBackup(ByteArrayInputStream(conflicting.encrypt(password)), password, today)
         }
     }
+
+    @Test fun customSymptomAndNewBookmarkSurviveEncryptedTransfer() {
+        val day = requireNotNull(DayEntry().withCustomSymptom("Свой симптом"))
+        val expected = backup.copy(diary = backup.diary + (today to day),
+            bookmarks = backup.bookmarks + Article.Dryness.id)
+        assertEquals(expected, readWettyBackup(ByteArrayInputStream(expected.encrypt(password)), password, today))
+    }
 }

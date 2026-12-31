@@ -22,14 +22,22 @@ internal fun DiaryFields(
         DiaryCategory.Mood -> DiaryMoodChoices(shown[category], enabled) { name ->
             save(shown.withMood(name))
         }
-        DiaryCategory.Symptoms -> SymptomSection(
-            shown.recordedSymptoms, enabled,
-            onToggle = { symptom ->
-                val current = shown.recordedSymptoms[symptom]
-                save(shown.withSymptom(symptom, if (current?.isPresent == true) null else SymptomMark.Present))
-            },
-            onDetails = { diary.symptomEditor = DiaryViewModel.SymptomEditor(date) }
-        )
+        DiaryCategory.Symptoms -> {
+            SymptomSection(
+                shown.recordedSymptoms, enabled,
+                onToggle = { symptom ->
+                    val current = shown.recordedSymptoms[symptom]
+                    save(shown.withSymptom(symptom, if (current?.isPresent == true) null else SymptomMark.Present))
+                },
+                onDetails = { diary.symptomEditor = DiaryViewModel.SymptomEditor(date) }
+            )
+            CustomSymptoms(shown, enabled, save)
+            if (shown.unrecognizedSymptoms.size < 24) {
+                TextButton(enabled = enabled, onClick = {
+                    diary.editor = DiaryViewModel.Editor(date, category, "")
+                }) { Label("Добавить свой симптом", 15, true, Berry) }
+            }
+        }
         DiaryCategory.Intimacy -> {
             val editor = diary.intimacyEditor?.takeIf { it.date == date }
             if (editor != null) {

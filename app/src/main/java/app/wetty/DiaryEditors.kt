@@ -69,6 +69,22 @@ internal fun DiaryEditors(
     val editor = diary.editor?.takeIf { it.date == date }
     if (editor != null) {
         val category = editor.category
+        if (category == DiaryCategory.Symptoms) {
+            val result = shown.withCustomSymptom(editor.text)
+            AlertDialog(
+                onDismissRequest = { diary.editor = null },
+                title = { Label("Свой симптом", 22, true) },
+                text = { CustomSymptomField(shown, editor.text, true) { diary.editor = editor.copy(text = it) } },
+                confirmButton = {
+                    TextButton(enabled = result != null, onClick = {
+                        diary.editor = null
+                        if (result != null) save(result)
+                    }) { Label("Сохранить", 16, true) }
+                },
+                dismissButton = { TextButton(onClick = { diary.editor = null }) { Label("Отмена", 16) } }
+            )
+            return
+        }
         DiaryTextEditor(category, editor.text, onChange = { diary.editor = editor.copy(text = it) },
             onClose = { diary.editor = null }) { value ->
             diary.editor = null
