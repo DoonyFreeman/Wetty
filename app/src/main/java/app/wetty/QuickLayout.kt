@@ -15,7 +15,8 @@ internal enum class QuickItem(val category: DiaryCategory?) {
 
 internal data class QuickLayout(
     val order: List<QuickItem> = QuickItem.entries,
-    val hidden: Set<QuickItem> = setOf(QuickItem.Medication, QuickItem.Metrics, QuickItem.Note, QuickItem.Period)
+    val hidden: Set<QuickItem> = setOf(QuickItem.Medication, QuickItem.Metrics, QuickItem.Note, QuickItem.Period),
+    val favorites: List<DiarySymptom> = emptyList()
 ) {
     val visible get() = order.filterNot { it in hidden }
 
@@ -31,17 +32,30 @@ internal data class QuickLayout(
         return copy(order = order.toMutableList().apply { remove(item); add(target, item) })
     }
 
-    fun encode() = order.joinToString(",") { if (it in hidden) "-${it.name}" else it.name }
+    fun pin(item: DiarySymptom) = copy(
+        favorites = if (item in favorites) favorites - item else favorites + item
+    )
+
+    fun choices(marked: Set<DiarySymptom>, expanded: Boolean): List<DiarySymptom> =
+        if (favorites.isEmpty()) DiarySymptom.entries
+        else favorites + DiarySymptom.entries.filter { it !in favorites && (expanded || it in marked) }
+
+    fun encode() = order.joinToString(",") { if (it in hidden) "-${it.name}" else it.name } +
+        if (favorites.isEmpty()) "" else favorites.joinToString(",", prefix = "|") { it.id }
 
     companion object {
         fun decode(raw: String?): QuickLayout {
-            val tokens = raw?.split(',') ?: return QuickLayout()
+            val tokens = raw?.substringBefore('|')?.split(',') ?: return QuickLayout()
             val order = tokens.map { token ->
                 QuickItem.entries.find { it.name == token.removePrefix("-") } ?: return QuickLayout()
             }
             if (order.size != QuickItem.entries.size || order.distinct().size != order.size) return QuickLayout()
             val hidden = order.filterIndexed { i, _ -> tokens[i].startsWith("-") }.toSet()
-            return if (hidden.size == order.size) QuickLayout() else QuickLayout(order, hidden)
+            if (hidden.size == order.size) return QuickLayout()
+            val favorites = raw.substringAfter('|', "").split(',').mapNotNull { id ->
+                DiarySymptom.entries.find { it.id == id }
+            }.distinct()
+            return QuickLayout(order, hidden, favorites)
         }
     }
 }

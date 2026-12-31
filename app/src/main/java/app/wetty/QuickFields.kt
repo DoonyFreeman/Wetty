@@ -59,7 +59,7 @@ internal fun QuickFields(
             val result = draft.result()
             Column(Modifier.fillMaxWidth().background(Color.White.copy(.88f), RoundedCornerShape(20.dp))
                 .padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                QuickDiaryFields(original, draft, editable, diary)
+                QuickDiaryFields(original, draft, editable, diary, layout.data ?: QuickLayout())
             }
             Spacer(Modifier.height(10.dp))
             RoseButton(if (diary.saving) "Сохраняем…" else "Сохранить", Modifier.fillMaxWidth(),

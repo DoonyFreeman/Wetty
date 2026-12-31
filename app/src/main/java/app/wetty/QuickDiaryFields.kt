@@ -12,14 +12,14 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 
 @Composable
-internal fun QuickDiaryFields(original: DayEntry, draft: DiaryViewModel.QuickDraft, enabled: Boolean, diary: DiaryViewModel) {
+internal fun QuickDiaryFields(original: DayEntry, draft: DiaryViewModel.QuickDraft, enabled: Boolean, diary: DiaryViewModel, layout: QuickLayout) {
     val day = draft.entry
     when (val category = draft.category) {
         DiaryCategory.Intimacy -> QuickIntimacy(original, day, enabled, diary)
         DiaryCategory.Mood -> DiaryMoodChoices(day[category], enabled, keepClearButton = true) {
             diary.changeQuick(day.withMood(it))
         }
-        DiaryCategory.Symptoms -> QuickSymptoms(draft, enabled, diary)
+        DiaryCategory.Symptoms -> QuickSymptoms(draft, enabled, diary, layout)
         DiaryCategory.Discharge -> {
             DischargeFields(day.discharge, enabled) { diary.changeQuick(day.copy(discharge = it)) }
             if (!day.discharge.isEmpty) TextButton(enabled = enabled, onClick = {
@@ -86,12 +86,17 @@ private fun QuickMeasurements(draft: DiaryViewModel.QuickDraft, enabled: Boolean
 }
 
 @Composable
-private fun QuickSymptoms(draft: DiaryViewModel.QuickDraft, enabled: Boolean, diary: DiaryViewModel) {
+private fun QuickSymptoms(draft: DiaryViewModel.QuickDraft, enabled: Boolean, diary: DiaryViewModel, layout: QuickLayout) {
     val marks = draft.entry.recordedSymptoms
     var details by rememberSaveable { mutableStateOf(false) }
     Disclosure("Уточнить или отметить отсутствие", enabled, details) { details = !details }
     if (details) Label("Выбери симптом, затем укажи его силу или «Не было» ниже.", 14)
-    DiaryChoices(DiarySymptom.entries, enabled, {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val visible = layout.choices(marks.keys, expanded)
+    if (expanded || visible.size < DiarySymptom.entries.size) {
+        Disclosure("Все симптомы", enabled, expanded) { expanded = !expanded }
+    }
+    DiaryChoices(visible, enabled, {
         if (details) it == draft.symptom else marks[it]?.isPresent == true
     }, { it.title }) { symptom ->
         diary.updateQuick { current ->
@@ -101,7 +106,7 @@ private fun QuickSymptoms(draft: DiaryViewModel.QuickDraft, enabled: Boolean, di
             current.copy(entry = entry, symptom = symptom)
         }
     }
-    val symptom = draft.symptom
+    val symptom = draft.symptom?.takeIf { it in visible }
     if (details && symptom != null) {
         Label(symptom.title, 16, true, Berry)
         DiaryChoices(SymptomMark.entries + listOf(null), enabled, { it == marks[symptom] },

@@ -28,6 +28,7 @@ internal fun QuickSettingsEditor(store: ProfileStore, enabled: Boolean, panel: D
     val read = rememberRead(store) { store.quickLayout }
     var draft by rememberSaveable { mutableStateOf<String?>(null) }
     val layout = draft?.let(QuickLayout::decode) ?: read.data
+    var showFavorites by rememberSaveable { mutableStateOf(false) }
     var dialogSaving by remember { mutableStateOf(false) }
     var dialogFailed by remember { mutableStateOf(false) }
     val saving = panel?.saving ?: dialogSaving
@@ -80,6 +81,18 @@ internal fun QuickSettingsEditor(store: ProfileStore, enabled: Boolean, panel: D
                         }
                     }
                 }
+            }
+        }
+        if (layout != null && QuickItem.Symptoms in layout.visible) {
+            Disclosure("Избранные симптомы · ${layout.favorites.size}", enabled && !saving, showFavorites) {
+                showFavorites = !showFavorites
+            }
+            if (showFavorites) {
+                Label("Выбери симптомы в нужном порядке. Если ничего не выбрать, будут видны все.", 14)
+                DiaryChoices(DiarySymptom.entries, enabled && !saving, { it in layout.favorites }, {
+                    val position = layout.favorites.indexOf(it)
+                    if (position < 0) it.title else "${position + 1} · ${it.title}"
+                }) { draft = layout.pin(it).encode() }
             }
         }
         TextButton(enabled = enabled && !saving, onClick = { draft = QuickLayout().encode() }) {

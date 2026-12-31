@@ -21,4 +21,17 @@ class QuickLayoutTest {
         assertEquals(one, one.toggle(one.visible.single()))
         assertEquals(one, one.move(one.order.first(), -1))
     }
+
+    @Test fun favoritesKeepTapOrderAndNeverHideExistingMarks() {
+        val old = QuickLayout().toggle(QuickItem.Note).move(QuickItem.Note, -1)
+        val layout = QuickLayout.decode(old.encode()).pin(DiarySymptom.Acne).pin(DiarySymptom.Pain)
+        assertEquals(layout, QuickLayout.decode(layout.encode()))
+        assertEquals(old.visible, layout.visible)
+        assertEquals(listOf(DiarySymptom.Acne, DiarySymptom.Pain, DiarySymptom.Fatigue),
+            layout.choices(setOf(DiarySymptom.Fatigue, DiarySymptom.Acne), false))
+        assertEquals(DiarySymptom.entries.toSet(), layout.choices(emptySet(), true).toSet())
+        assertEquals(old, layout.pin(DiarySymptom.Acne).pin(DiarySymptom.Pain))
+        assertEquals(DiarySymptom.entries, old.choices(emptySet(), false))
+        assertEquals(listOf(DiarySymptom.Acne), QuickLayout.decode(old.encode() + "|acne,unknown,acne").favorites)
+    }
 }
